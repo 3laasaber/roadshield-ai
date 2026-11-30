@@ -48,15 +48,17 @@ class Settings(BaseSettings):
 
     # --- Anthropic vision (pilot alternative to a custom-trained detector) -------------------
     # Everything here is OFF until the owner configures it. No default model ID is baked in:
-    # set AI_VISION_MODEL to a vision-capable model from Anthropic's current model list.
+    # set AI_VISION_MODEL to a current vision-capable Claude model (see docs/VISION_PILOT.md).
     vision_enabled: bool = False
     anthropic_api_key: str = ""
     """Server secret. Never commit, log or return it. Set via the host's secret settings."""
     vision_model: str = ""
     anthropic_base_url: str = "https://api.anthropic.com"
-    anthropic_version: str = "2023-06-01"
     vision_timeout_s: float = 30.0
-    vision_max_output_tokens: int = 600
+    vision_max_output_tokens: int = 1500
+    """Covers short adaptive thinking plus the JSON reply; truncation -> manual fallback."""
+    vision_effort: str = "low"
+    """output_config.effort (low|medium|high|xhigh|max). Low keeps triage cheap and short."""
     vision_max_image_px: int = 1568
     """Longest side after redaction; bounds image tokens and cost."""
     vision_budget_tokens: int = 0

@@ -116,45 +116,78 @@ class Provider(Protocol):
     def analyze(self, jpeg_b64: str, user_text: str) -> ProviderResult: ...
 
 
-class AnthropicProvider:
-    """Messages API over httpx (already a dependency); no extra package needed."""
+# JSON schema for structured outputs (output_config.format). Pydantic re-validates lengths/extras.
+OUTPUT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "damage_type": {"type": "string", "enum": list(DamageType.__args__)},
+        "severity": {"type": "string", "enum": list(Severity.__args__)},
+        "description": {"type": "string"},
+        "suggested_review_priority": {"type": "string", "enum": list(Priority.__args__)},
+        "uncertainty": {"type": "string"},
+    },
+    "required": ["damage_type", "severity", "description", "suggested_review_priority", "uncertainty"],
+    "additionalProperties": False,
+}
 
-    def __init__(self, *, api_key: str, model: str, base_url: str, version: str, timeout: float,
-                 max_tokens: int, client: httpx.Client | None = None):
+
+class AnthropicProvider:
+    """Claude Messages API through the official `anthropic` SDK.
+
+    * SDK retries are disabled (max_retries=0): one paid attempt per reserved budget; the
+      client/offline queue decides whether to retry later.
+    * Structured outputs (`output_config.format`) constrain the reply to OUTPUT_SCHEMA, and
+      `output_config.effort` keeps thinking short so `max_tokens` is not exhausted.
+    * `refusal` and `max_tokens` stop reasons are explicit failures (manual fallback), never parsed.
+    """
+
+    def __init__(self, *, api_key: str, model: str, base_url: str, timeout: float, max_tokens: int,
+                 effort: str = "low", http_client: Any = None):
         if not api_key or not model:
             raise VisionError("not_configured")
-        self.api_key, self.model, self.base_url = api_key, model, base_url.rstrip("/")
-        self.version, self.timeout, self.max_tokens = version, timeout, max_tokens
-        self.client = client or httpx.Client(timeout=timeout)
+        import anthropic  # imported lazily so the detector-only deployment does not need it loaded
+
+        self._anthropic = anthropic
+        self.model, self.max_tokens, self.effort = model, max_tokens, effort
+        self.client = anthropic.Anthropic(api_key=api_key, base_url=base_url.rstrip("/"), timeout=timeout,
+                                          max_retries=0, http_client=http_client)
 
     def analyze(self, jpeg_b64: str, user_text: str) -> ProviderResult:
-        body = {
-            "model": self.model,
-            "max_tokens": self.max_tokens,
-            "system": SYSTEM_PROMPT,
-            "messages": [{"role": "user", "content": [
-                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": jpeg_b64}},
-                {"type": "text", "text": user_text},
-            ]}],
-        }
-        headers = {"x-api-key": self.api_key, "anthropic-version": self.version, "content-type": "application/json"}
+        a = self._anthropic
         try:
-            r = self.client.post(f"{self.base_url}/v1/messages", json=body, headers=headers, timeout=self.timeout)
-        except httpx.TimeoutException as exc:
+            msg = self.client.messages.create(
+                model=self.model,
+                max_tokens=self.max_tokens,
+                system=SYSTEM_PROMPT,
+                output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
+                messages=[{"role": "user", "content": [
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": jpeg_b64}},
+                    {"type": "text", "text": user_text},
+                ]}],
+            )
+        except a.APITimeoutError as exc:  # subclass of APIConnectionError: check first
             raise VisionError("timeout") from exc
-        except httpx.HTTPError as exc:
+        except a.APIConnectionError as exc:
             raise VisionError("provider_unreachable") from exc
-        if r.status_code == 429:
-            raise VisionError("provider_rate_limited")
-        if r.status_code >= 400:
-            raise VisionError(f"provider_http_{r.status_code}")
-        try:
-            data = r.json()
-            text = "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text")
-            u = data.get("usage", {})
-            return ProviderResult(text, Usage(int(u.get("input_tokens", 0)), int(u.get("output_tokens", 0))), str(data.get("model", self.model)))
-        except (ValueError, KeyError, TypeError, AttributeError) as exc:
-            raise VisionError("malformed_output") from exc
+        except a.RateLimitError as exc:
+            raise VisionError("provider_rate_limited") from exc
+        except a.APIStatusError as exc:
+            raise VisionError(f"provider_http_{exc.status_code}") from exc
+        usage = Usage(int(getattr(msg.usage, "input_tokens", 0) or 0), int(getattr(msg.usage, "output_tokens", 0) or 0))
+        if msg.stop_reason == "refusal":
+            raise ProviderFailure("provider_refused", usage)
+        if msg.stop_reason == "max_tokens":
+            raise ProviderFailure("output_truncated", usage)
+        text = "".join(b.text for b in msg.content if getattr(b, "type", None) == "text")
+        return ProviderResult(text, usage, str(msg.model or self.model))
+
+
+class ProviderFailure(VisionError):
+    """A billed response that cannot be used (refusal, truncation): usage is still settled."""
+
+    def __init__(self, code: str, usage: Usage):
+        super().__init__(code)
+        self.usage = usage
 
 
 @dataclass
@@ -245,6 +278,9 @@ def run_analysis(provider: Provider | None, budget: TokenBudget, jpeg_b64: str, 
         except VisionError as exc:
             return _manual(exc.code, usage)
         return {"status": "ok", "reason": None, "output": out.model_dump(), "usage": usage, "model": res.model}
+    except ProviderFailure as exc:
+        actual = exc.usage.total
+        return _manual(exc.code, {"input_tokens": exc.usage.input_tokens, "output_tokens": exc.usage.output_tokens})
     except VisionError as exc:
         if exc.code == "timeout":
             actual = need  # the provider may still have billed the request

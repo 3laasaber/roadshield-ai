@@ -67,8 +67,8 @@ def init_state(settings: Settings) -> None:
         try:
             state.vision_provider = vision.AnthropicProvider(
                 api_key=settings.anthropic_api_key, model=settings.vision_model,
-                base_url=settings.anthropic_base_url, version=settings.anthropic_version,
-                timeout=settings.vision_timeout_s, max_tokens=settings.vision_max_output_tokens,
+                base_url=settings.anthropic_base_url, timeout=settings.vision_timeout_s,
+                max_tokens=settings.vision_max_output_tokens, effort=settings.vision_effort,
             )
         except vision.VisionError:
             log.warning("vision enabled but key/model missing: manual fallback only")
