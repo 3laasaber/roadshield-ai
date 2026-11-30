@@ -1,3 +1,14 @@
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Account deletion' };
-export default function Page() { return (<article lang="en" dir="ltr" className="mx-auto max-w-3xl px-6 py-16 leading-relaxed [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_p]:mt-4 [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-6"><h1 className="text-4xl font-bold">Account deletion</h1><p>You can request deletion of your RoadShield AI account and associated personal data without installing the app.</p><h2>How to request deletion</h2><ol><li>Open our <a href="/contact">contact form</a>.</li><li>Provide the email address associated with your RoadShield AI account and state that you request account deletion.</li><li>Do not include your password. We may need to verify account ownership before processing the request.</li></ol><h2>What happens to your data</h2><p>The request covers your account, profile and associated personal data. Road inspection and maintenance records may need to be retained or de-identified where necessary for legal, contractual, security or audit obligations. We will explain applicable retention and the outcome when responding to your request.</p><p>See our <a href="/privacy">Privacy Policy</a> for more information.</p></article>); }
+import { LegalPage } from '@/components/marketing/LegalPage';
+import { getLocale } from '@/lib/i18n/server';
+import { legal } from '@/lib/legal';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const l = legal[await getLocale()];
+  return { title: l.deletionTitle, description: l.deletionLead };
+}
+
+export default async function AccountDeletion() {
+  const l = legal[await getLocale()];
+  return <LegalPage title={l.deletionTitle} lead={l.deletionLead} sections={l.deletion} updated={l.updated} contactCta={l.contactCta} />;
+}
