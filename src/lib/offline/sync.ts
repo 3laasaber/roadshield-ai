@@ -26,7 +26,7 @@ export const useUploadProgress = create<{ progress: Progress; set: (p: Progress)
   set: (progress) => set({ progress }),
 }));
 
-export const RETRYABLE = new Set(['network', 'generic', 'RATE_LIMITED', 'IMAGE_NOT_UPLOADED']);
+export const RETRYABLE = new Set(['network', 'generic', 'RATE_LIMITED', 'IMAGE_NOT_UPLOADED', 'VISION_UNAVAILABLE']);
 const MAX_AUTO_ATTEMPTS = 8;
 
 /** Retry delay after the n-th failed attempt: 30 s, 1 min, 2 min … capped at 30 min. */

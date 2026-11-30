@@ -15,6 +15,7 @@ import { FIELD_ROLES, myOrganizations, myWorkOrders, pendingInspections, type Wo
 import { AppError, errorMessage } from '@/lib/errors';
 import { formatDate } from '@/lib/format';
 import { discard, flushOutbox, listOutbox, removeMissingPhotos, useOutbox } from '@/lib/offline/fieldOutbox';
+import { isVisionPilotEnabled } from '@/lib/visionPilot';
 import { useFieldOrg } from '@/stores/field';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -94,6 +95,7 @@ export default function FieldHome() {
       {org && org.role !== 'contractor' ? (
         <View style={{ gap: 8 }}>
           <Button icon="clipboard-outline" label={t('field.newInspection')} onPress={() => router.push('/field/inspect')} testID="field-new-inspection" />
+          {isVisionPilotEnabled && org && ['owner', 'road_engineer', 'field_inspector'].includes(org.role) ? <Button variant="secondary" icon="sparkles-outline" label={t('field.visionOpen')} onPress={() => router.push('/field/vision')} testID="field-vision" /> : null}
           {pending.data ? <Text variant="caption" tone="muted" center>{t('field.pendingReview', { count: pending.data })}</Text> : null}
         </View>
       ) : null}

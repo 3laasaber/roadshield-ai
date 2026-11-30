@@ -1,6 +1,8 @@
 import * as Crypto from 'expo-crypto';
 import { create } from 'zustand';
+import { analyzeVision } from '../ai';
 import { uploadJpeg } from '../api/storage';
+import { consentedCoords } from '../visionPilot';
 import { AppError, errorCode } from '../errors';
 import { fileExists } from '../images';
 import { supabase } from '../supabase';
@@ -14,7 +16,7 @@ import { backoff, RETRYABLE } from './sync';
  * (submit_inspection / add_work_log / submit_cost_item return the original record).
  * Evidence photos are uploaded to org-documents/<org>/<uid>/<item>-<n>.jpg first (upsert).
  */
-export type OutboxKind = 'inspection' | 'work_log' | 'cost_item';
+export type OutboxKind = 'inspection' | 'work_log' | 'cost_item' | 'vision';
 export type OutboxItem = { id: string; kind: OutboxKind; label: string; payload: Record<string, unknown>; status: 'queued' | 'failed' | 'sent';
   attempts: number; last_error: string | null; next_attempt_at: number; created_at: number };
 
@@ -106,6 +108,21 @@ async function send(item: OutboxItem, uid: string) {
     const paths = await uploadPhotos(item, uid);
     const { error } = await supabase.rpc('add_work_log', {
       p_work_order: p.work_order_id, p_log_date: p.log_date, p_note: p.note, p_progress_pct: p.progress_pct ?? null, p_photo_paths: paths, p_client_id: item.id,
+    });
+    if (error) throw error;
+  } else if (item.kind === 'vision') {
+    // Pilot: photo -> org private folder, signed suggestion from the AI service, verified record.
+    // item.id is the client id end to end, so a replay after a lost response never duplicates.
+    const photo = String(p.photo ?? '');
+    if (!fileExists(photo)) throw new AppError('EVIDENCE_PHOTO_MISSING');
+    const org = String(p.org_id);
+    const path = await uploadJpeg(ORG_BUCKET, `${org}/${uid}/vision-${item.id}.jpg`, photo);
+    const consent = p.location_consent === true;
+    const coords = consentedCoords(consent, p.latitude as number | null, p.longitude as number | null);
+    const signed = await analyzeVision(photo, org, item.id, coords);
+    const { error } = await supabase.rpc('record_vision_analysis_signed', {
+      p_org: org, p_client_id: item.id, p_image_path: path, p_location_consent: !!coords,
+      p_lat: coords?.lat ?? null, p_lon: coords?.lon ?? null, p_payload: signed.payload, p_signature: signed.signature,
     });
     if (error) throw error;
   } else {
