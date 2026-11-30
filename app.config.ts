@@ -8,6 +8,9 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  *   APP_BUNDLE_ID          iOS bundle identifier and Android application id
  *   EAS_PROJECT_ID         written by `eas init` / `eas build:configure`
  *   GOOGLE_MAPS_ANDROID_API_KEY  required for Google Maps tiles on Android release builds
+ *   ANDROID_BACKGROUND_LOCATION  'true' to ship Android background hazard alerts. Off by default:
+ *                          Google Play requires a location-permissions declaration + demo video
+ *                          for ACCESS_BACKGROUND_LOCATION before any track can be released.
  *   GOOGLE_SERVICES_JSON   path to google-services.json (EAS "file" variable) for Android push;
  *                          a ./google-services.json in the project root is used if present
  *
@@ -124,6 +127,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         defaultChannel: 'default',
       },
     ],
+    './plugins/withReleaseSigning',
     ['react-native-maps', ANDROID_MAPS_KEY ? { androidGoogleMapsApiKey: ANDROID_MAPS_KEY } : {}],
   ],
   experiments: { typedRoutes: false },

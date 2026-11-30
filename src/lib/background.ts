@@ -79,6 +79,7 @@ if (!TaskManager.isTaskDefined(BACKGROUND_TASK)) {
   });
 }
 
+
 export async function startBackgroundAlerts(): Promise<'started' | 'denied' | 'unsupported'> {
   if (Platform.OS === 'android') return 'unsupported';
   if (!(await Location.isBackgroundLocationAvailableAsync())) return 'unsupported';
