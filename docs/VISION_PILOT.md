@@ -1,58 +1,104 @@
 # Anthropic vision pilot (alternative to custom detector training)
 
-Status: **server provider + mocked tests + additive migration only.** Web/mobile wiring, DB wiring of the
-service, and any real call are NOT done. Nothing here is a RoadShield-trained model, and **no accuracy
-claim is made or allowed** until the evaluation below is done.
+Status (30 Nov 2026): **implemented end to end and switched OFF by default.** No real Anthropic
+call has been made, no key exists anywhere in the repository, and none of the vision migrations
+are applied to any live database. This is **not** a RoadShield-trained model and **no accuracy
+claim is made or allowed** until the evaluation at the end of this page is done.
 
-## What exists
+## How it works
+
+```
+phone (field app, offline outbox) ──┐
+                                    ├─ photo → Supabase Storage org-documents/<org>/<uid>/vision-<id>.jpg (private)
+web (RoadShield OS /app/vision) ────┘
+        │  POST /v1/vision/analyze  (user's own Supabase session token, org_id, client_id)
+        ▼
+AI service (services/ai, FastAPI)
+  · verifies the session, redacts faces/plates, strips metadata, downscales
+  · reserves tokens in Postgres (as the caller) → refuses when no cap / cap reached
+  · Claude Messages API via the official `anthropic` SDK: structured JSON output, effort "low",
+    no SDK retries, refusal / truncation → manual fallback
+  · settles the real usage with an HMAC only the service can produce
+  · returns a SIGNED payload (status ok | manual_fallback)
+        ▼
+record_vision_analysis_signed (Postgres) verifies the HMAC, binds user + org + client_id,
+rejects >24 h old payloads, stores the ORIGINAL output immutably.
+        ▼
+Engineers review (append-only), optionally add an after-repair photo and approve the case
+for "memory". Approved cases of the SAME organisation are retrieved as quoted, untrusted
+context for later analyses (retrieval-assisted memory — not retraining).
+```
+
 | Piece | Path |
 |---|---|
-| Provider, schema validation, budget, dedupe | `services/ai/app/vision.py` |
-| Endpoint `POST /v1/vision/analyze` | `services/ai/app/main.py` |
+| Provider, schema, budget, dedupe | `services/ai/app/vision.py` |
+| DB budget ledger + case retrieval (caller's token, no service key) | `services/ai/app/vision_db.py` |
+| Endpoint | `services/ai/app/main.py` → `POST /v1/vision/analyze` |
 | Settings (all off by default) | `services/ai/app/config.py` (`AI_VISION_*`, `AI_ANTHROPIC_*`) |
-| Mocked tests | `services/ai/tests/test_vision.py` |
-| Tables/RPCs (unapplied) | `supabase/migrations/20261130100000_vision_analyses_and_case_memory.sql` |
+| Tables, RLS, RPCs, storage policies | `supabase/migrations/20261130100000…`, `…100100…`, `…100200…` |
+| Web page, actions, export | `apps/web/src/app/app/vision/`, `apps/web/src/lib/actions/vision.ts`, `apps/web/src/lib/vision.ts` |
+| Field app screen + offline outbox | `src/app/field/vision.tsx`, `src/lib/offline/fieldOutbox.ts` (`kind: 'vision'`), `src/lib/visionPilot.ts` |
 
-## Behaviour
-- Server-only Messages API call (`POST {base}/v1/messages`, headers `x-api-key`, `anthropic-version`).
-  The model ID is **not defaulted**: owner sets `AI_VISION_MODEL` from Anthropic's current model docs.
-- Image is face/plate-redacted, re-encoded (EXIF/GPS dropped) and downscaled to `AI_VISION_MAX_IMAGE_PX`
-  before leaving the server. Location is **not sent** unless `AI_VISION_SEND_COARSE_LOCATION=true` (rounded ~1 km).
-- Output must match a strict schema (damage type, qualitative severity, description, suggested review
-  priority, uncertainty). Extra fields such as depth/size/confidence make the result malformed -> manual fallback.
-- Any failure (unconfigured, budget, timeout, 429, malformed) returns `status: manual_fallback` with a reason;
-  the existing detector and manual reporting remain available.
-- Budget: `AI_VISION_BUDGET_TOKENS` (default 0 = disabled). Tokens are reserved atomically before the call
-  and settled to actual usage; a timeout charges the full reservation. The in-process cap is per replica and
-  per process lifetime; the DB budget (`reserve_vision_budget`) is the intended durable control once wired.
-- Dedupe: identical (caller, org, redacted image, model, version, context) returns the cached success without a call.
-- Retrieved cases are reduced to three allow-listed short text fields and placed in the prompt as quoted
-  untrusted data. This is retrieval-assisted memory, **not retraining**.
+## Safety properties (enforced in code, covered by tests)
+- **No key outside the AI service.** The web app and the phone never see it. The AI service holds no
+  Supabase service-role key either: every DB call runs as the signed-in user, so RLS decides.
+- **Fail closed.** No cap row, cap 0, a DB error, a cross-tenant request, a missing signing secret or a
+  missing model ID → no paid call, an honest `manual_fallback` record with its reason.
+- **Signed provenance.** Only rows produced by the service can be recorded (`provenance = service_signed`).
+- **Budget cannot be gamed by clients.** Reservations are rows; only a service-signed settlement releases
+  them; stale ones are charged in full (`expire_vision_reservations`).
+- **Privacy.** Faces/plates blurred and EXIF removed before sending; location stored only with explicit
+  consent and sent to the model only if `AI_VISION_SEND_COARSE_LOCATION=true` (rounded ~1 km).
+  Photos are in a private bucket; members read only objects their own org's records reference.
+- **No fabricated measurements.** The output schema has no depth, size, confidence or safety fields;
+  extra fields make the result malformed → manual fallback.
+- **Deletion and export.** Owners delete a record and its photos; engineers export approved labels as JSON.
 
-## Secure setup (owner)
-1. Set `AI_ANTHROPIC_API_KEY` only as a host secret (Render/Vercel/etc.). Never commit it or put it in the app.
-2. Set `AI_VISION_MODEL`, `AI_VISION_BUDGET_TOKENS`, then `AI_VISION_ENABLED=true`. Keep `AI_REQUIRE_AUTH=true`.
-3. Apply the migration to **staging first** after review. Do not apply to production without approval.
+## Secure setup (owner, in this order — staging first)
+1. **Review and merge** PR #1. Nothing below happens automatically.
+2. **Apply the three vision migrations to a staging Supabase project**, then run the SQL suites there.
+   Do not apply to production until staging has been checked.
+3. **AI service host (Vercel project `roadshield-vision-api`)** → Settings → Environment Variables
+   (`https://vercel.com/<team>/roadshield-vision-api/settings/environment-variables`). Mark secrets
+   *Sensitive*:
+   - `AI_ANTHROPIC_API_KEY` — secret, from the Anthropic Console. Never commit or paste it anywhere else.
+   - `AI_VISION_MODEL` — a current vision-capable Claude model ID. The current default Opus is
+     `claude-opus-5-5`; `claude-sonnet-5-5` and `claude-haiku-5-5` are lower-cost options. Choose by
+     running the evaluation below, not by assumption.
+   - `AI_VISION_EFFORT=low` (default), `AI_VISION_MAX_OUTPUT_TOKENS=1500` (default).
+   - `AI_SIGNING_SECRET` must already match `app_private.settings.ai_signing_secret` in the database.
+   - Keep `AI_REQUIRE_AUTH=true`. Set `AI_VISION_ENABLED=true` last.
+   - The Vercel project currently deploys from branch `deploy/roadshield-vercel-ai-demo`
+     (see `services/ai/VERCEL_AI_DEPLOY.md`); that branch must be updated with this code
+     (it now depends on the `anthropic` package) before the endpoint exists there.
+4. **Per-organisation cap.** The owner sets a token cap on `/app/vision`. 0 keeps everything off.
+5. **Web (Vercel project `roadshield-ai`)**: `VISION_PILOT_ENABLED=true`, optionally `AI_API_URL`
+   (defaults to `https://roadshield-vision-api.vercel.app`).
+6. **Field app**: build with `EXPO_PUBLIC_VISION_PILOT=true` (EAS environment variable or `eas.json`
+   profile `env`). It is public configuration, not a secret.
 
-## Known gaps (do not hide)
-- Vision output is **not HMAC-signed**; the migration stores `provenance = 'client_reported_unsigned'`.
-  A client could submit a fabricated analysis to `record_vision_analysis`. Sign it and verify in SQL before relying on it.
-- The service does not call the DB: `similar_cases` is supplied by the client (from `vision_similar_cases`)
-  and is therefore only trusted as low-priority context. Per-org budget is not yet enforced by the endpoint.
-- No web/mobile UI, offline queue entry, or storage deletion hook for vision yet.
-- SQL tests for the new tables/RPCs (cross-tenant denial, immutability, budget) are **not written/not run**.
-- Face/plate redaction is best-effort (OpenCV); it can miss. Review before real-photo pilots.
-
-## iOS client (prepared, not built)
-The existing Expo app talks to the service over HTTPS multipart, so no native SDK is needed: call
-`/v1/vision/analyze` exactly as `/v1/analyze` is called today (same bearer token). Build with the existing
-`ios-build.yml`/`eas.json` flow; **do not trigger paid EAS builds** until the owner approves.
+## iOS / Android build (prepared, not triggered)
+No native module was added (camera, image picker, file system and SQLite were already in the app),
+so the existing build paths work unchanged:
+- Local check: `npm run validate` (typecheck, Jest, iOS + Android bundle export).
+- iOS: `.github/workflows/ios-build.yml` (unsigned IPA on `main` or manual run) or
+  `npx eas-cli@latest build --platform ios --profile preview` with `EXPO_PUBLIC_VISION_PILOT=true`.
+  EAS builds can cost money on paid plans — the owner decides when to run one.
+- Android: `.github/workflows/android-apk.yml`.
 
 ## Evaluation before any accuracy claim
-Held-out real road photos from the pilot area (not used as retrieval examples), labelled by two staff,
-per-class precision/recall and agreement on severity/priority, with model ID, `analysis_version` and date
-recorded. Until then the UI must show "AI suggestion - staff must review".
+Held-out real road photos from the pilot area (never used as memory examples), labelled
+independently by two staff. Report per-class precision/recall, agreement on severity and priority,
+the manual-fallback rate and reasons, tokens per photo, with model ID, `analysis_version` and date.
+Until then the UI says "AI suggestion from a third-party model — staff must review".
 
 ## Proposed wording for #13 / #15 (issues not edited from this session)
-> Pilot acceptance evaluates the Anthropic vision API with human review against a held-out real photo set,
-> instead of requiring custom model training. Training remains optional. Neither issue is complete.
+> Pilot acceptance evaluates the Anthropic vision API with human review against a held-out real
+> photo set, instead of requiring custom model training. Training remains optional. Neither issue
+> is complete.
+
+## Known limits
+- Face/plate redaction is best-effort OpenCV; review before real-photo pilots.
+- The service's dedupe cache and per-user rate limit are per process (Vercel instances do not share
+  them); the DB budget is the authoritative spend control.
+- Memory retrieval is by organisation and recency (no embeddings); it can be extended later.
