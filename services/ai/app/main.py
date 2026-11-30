@@ -11,6 +11,7 @@ client therefore cannot fabricate or edit a detection.
 
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 from contextlib import asynccontextmanager
@@ -18,11 +19,12 @@ from datetime import datetime, timezone
 from typing import Annotated, Any
 
 import numpy as np
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
+from . import vision
 from .detector import Detection, Detector, ModelUnavailable
 from .imaging import BadImage, decode_image, encode_jpeg, face_detector_name, redact, sha256_hex, to_b64
 from .security import AuthError, Caller, RateLimiter, SupabaseVerifier, canonical_json, sign
@@ -31,6 +33,10 @@ log = logging.getLogger("roadshield.ai")
 
 
 class State:
+    vision_provider: vision.Provider | None = None
+    vision_budget: vision.TokenBudget = vision.TokenBudget(0)
+    vision_cache: vision.DedupeCache = vision.DedupeCache()
+    vision_limiter: RateLimiter | None = None
     detector: Detector | None = None
     load_error: str | None = None
     verifier: SupabaseVerifier | None = None
@@ -51,6 +57,19 @@ def init_state(settings: Settings) -> None:
         log.warning("AI model unavailable: %s", exc)
     state.verifier = SupabaseVerifier(settings) if settings.supabase_url else None
     state.limiter = RateLimiter(settings.rate_limit_per_minute)
+    state.vision_limiter = RateLimiter(settings.vision_rate_limit_per_minute)
+    state.vision_budget = vision.TokenBudget(settings.vision_budget_tokens)
+    state.vision_cache = vision.DedupeCache()
+    state.vision_provider = None
+    if settings.vision_enabled:
+        try:
+            state.vision_provider = vision.AnthropicProvider(
+                api_key=settings.anthropic_api_key, model=settings.vision_model,
+                base_url=settings.anthropic_base_url, version=settings.anthropic_version,
+                timeout=settings.vision_timeout_s, max_tokens=settings.vision_max_output_tokens,
+            )
+        except vision.VisionError:
+            log.warning("vision enabled but key/model missing: manual fallback only")
 
 
 @asynccontextmanager
@@ -178,3 +197,73 @@ async def analyze(
     if annotate:
         body["annotated_image_b64"] = to_b64(_annotate(privacy.rgb, detections))
     return body
+
+
+@app.post("/v1/vision/analyze")
+async def vision_analyze(
+    settings: Annotated[Settings, Depends(get_settings)],
+    caller: Annotated[Caller, Depends(current_caller)],
+    image: Annotated[UploadFile, File(description="JPEG/PNG/HEIC photo of the road")],
+    org_id: Annotated[str | None, Form()] = None,
+    similar_cases: Annotated[str | None, Form(description="JSON list of human-verified cases from the DB")] = None,
+    lat: Annotated[float | None, Form()] = None,
+    lon: Annotated[float | None, Form()] = None,
+) -> dict[str, Any]:
+    """Pilot: Anthropic vision triage suggestion. Returns status ok|manual_fallback once the
+    caller is authenticated, so clients can fall back to manual/detector mode."""
+    if state.vision_limiter and not state.vision_limiter.allow(caller.user_id):
+        raise HTTPException(status_code=429, detail="rate_limited")
+    data = await image.read(settings.max_upload_bytes + 1)
+    if len(data) > settings.max_upload_bytes:
+        raise HTTPException(status_code=413, detail="image_too_large")
+    decoded = decode_image(data)
+
+    # Redact BEFORE anything leaves the server; re-encoding drops EXIF/GPS.
+    privacy = redact(decoded.rgb, faces=settings.redact_faces, plates=settings.redact_plates)
+    import cv2
+
+    rgb = privacy.rgb
+    h, w = rgb.shape[:2]
+    scale = settings.vision_max_image_px / max(h, w)
+    if scale < 1:
+        rgb = cv2.resize(rgb, (max(1, int(w * scale)), max(1, int(h * scale))), interpolation=cv2.INTER_AREA)
+    jpeg = encode_jpeg(rgb)
+
+    cases: list[Any] = []
+    if similar_cases:
+        try:
+            parsed = json.loads(similar_cases)
+            cases = parsed if isinstance(parsed, list) else []
+        except json.JSONDecodeError:
+            cases = []
+    coarse = None
+    if settings.vision_send_coarse_location and lat is not None and lon is not None:
+        coarse = (round(lat, 2), round(lon, 2))
+    user_text = vision.build_user_text(cases, coarse)
+    image_sha = sha256_hex(jpeg)
+
+    key = sha256_hex(
+        f"{caller.user_id}|{org_id}|{image_sha}|{settings.vision_model}|{vision.ANALYSIS_VERSION}|{user_text}".encode()
+    )
+    with state.vision_cache.key_lock(key):
+        cached = state.vision_cache.get(key)
+        if cached is not None:
+            return {**cached, "deduplicated": True}
+        result = vision.run_analysis(
+            state.vision_provider, state.vision_budget, to_b64(jpeg), user_text,
+            settings.vision_max_image_px, settings.vision_max_output_tokens,
+        )
+        result = {
+            **result,
+            "analysis_version": vision.ANALYSIS_VERSION,
+            "requested_model": settings.vision_model or None,
+            "image_sha256": image_sha,
+            "privacy": {"faces": privacy.faces, "plates": privacy.plates, "applied": privacy.applied},
+            "location_sent": coarse is not None,
+            "notice": "AI suggestion from a third-party model, not RoadShield-trained. Staff must review.",
+            "analyzed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        # Cache only successes; failures stay retryable.
+        if result["status"] == "ok":
+            state.vision_cache.put(key, result)
+    return {**result, "deduplicated": False}
