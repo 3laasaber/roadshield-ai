@@ -1,0 +1,71 @@
+"""Database-backed budget and case retrieval for the vision pilot.
+
+The service never holds a service-role key. Every call forwards the CALLER'S OWN access token to
+PostgREST, so row-level security and the RPCs' role checks decide what is allowed (tenant
+isolation stays in Postgres). Any failure fails closed: no budget -> no paid call; no cases ->
+analysis without memory.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from typing import Any
+
+import httpx
+
+log = logging.getLogger("roadshield.vision_db")
+
+
+def valid_uuid(v: str | None) -> bool:
+    try:
+        uuid.UUID(str(v))
+        return v is not None
+    except ValueError:
+        return False
+
+
+class DbClient:
+    def __init__(self, base_url: str, publishable_key: str, token: str, timeout: float = 5.0,
+                 client: httpx.Client | None = None):
+        self.base = base_url.rstrip("/") + "/rest/v1/rpc/"
+        self.headers = {"apikey": publishable_key, "Authorization": f"Bearer {token}",
+                        "content-type": "application/json"}
+        self.timeout = timeout
+        self.client = client or httpx.Client(timeout=timeout)
+
+    def rpc(self, name: str, body: dict[str, Any]) -> Any:
+        r = self.client.post(self.base + name, json=body, headers=self.headers, timeout=self.timeout)
+        r.raise_for_status()
+        return r.json()
+
+
+class DbBudget:
+    """Durable per-org budget (public.vision_budgets). `reserve` is one atomic UPDATE in SQL."""
+
+    def __init__(self, db: DbClient, org_id: str):
+        self.db, self.org_id = db, org_id
+
+    def reserve(self, n: int) -> bool:
+        try:
+            return self.db.rpc("reserve_vision_budget", {"p_org": self.org_id, "p_tokens": int(n)}) is True
+        except Exception:  # noqa: BLE001 — fail closed on ANY error
+            log.warning("vision budget reserve failed; refusing the paid call")
+            return False
+
+    def settle(self, reserved: int, actual: int) -> None:
+        try:
+            self.db.rpc("settle_vision_budget",
+                        {"p_org": self.org_id, "p_reserved": int(reserved), "p_actual": int(actual)})
+        except Exception:  # noqa: BLE001
+            # The reservation stays held: over-counting spend is the safe direction.
+            log.warning("vision budget settle failed; reservation left in place")
+
+
+def fetch_cases(db: DbClient, org_id: str) -> list[dict[str, Any]]:
+    """Human-APPROVED cases of this org only (RLS). Returned rows are untrusted data downstream."""
+    try:
+        rows = db.rpc("vision_similar_cases", {"p_org": org_id, "p_damage_type": None, "p_limit": 5})
+        return rows if isinstance(rows, list) else []
+    except Exception:  # noqa: BLE001
+        return []

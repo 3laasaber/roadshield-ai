@@ -24,7 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
-from . import vision
+from . import vision, vision_db
 from .detector import Detection, Detector, ModelUnavailable
 from .imaging import BadImage, decode_image, encode_jpeg, face_detector_name, redact, sha256_hex, to_b64
 from .security import AuthError, Caller, RateLimiter, SupabaseVerifier, canonical_json, sign
@@ -37,6 +37,7 @@ class State:
     vision_budget: vision.TokenBudget = vision.TokenBudget(0)
     vision_cache: vision.DedupeCache = vision.DedupeCache()
     vision_limiter: RateLimiter | None = None
+    vision_http: Any = None  # optional httpx.Client for DB calls (tests inject a mock transport)
     detector: Detector | None = None
     load_error: str | None = None
     verifier: SupabaseVerifier | None = None
@@ -61,6 +62,7 @@ def init_state(settings: Settings) -> None:
     state.vision_budget = vision.TokenBudget(settings.vision_budget_tokens)
     state.vision_cache = vision.DedupeCache()
     state.vision_provider = None
+    state.vision_http = None
     if settings.vision_enabled:
         try:
             state.vision_provider = vision.AnthropicProvider(
@@ -208,6 +210,8 @@ async def vision_analyze(
     similar_cases: Annotated[str | None, Form(description="JSON list of human-verified cases from the DB")] = None,
     lat: Annotated[float | None, Form()] = None,
     lon: Annotated[float | None, Form()] = None,
+    client_id: Annotated[str | None, Form(description="UUID of the app's queue entry; binds the signature")] = None,
+    authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     """Pilot: Anthropic vision triage suggestion. Returns status ok|manual_fallback once the
     caller is authenticated, so clients can fall back to manual/detector mode."""
@@ -229,8 +233,21 @@ async def vision_analyze(
         rgb = cv2.resize(rgb, (max(1, int(w * scale)), max(1, int(h * scale))), interpolation=cv2.INTER_AREA)
     jpeg = encode_jpeg(rgb)
 
+    # Server-authenticated DB mode: needs an org id and the caller's own token. Budget and cases
+    # then come from Postgres (RLS + role checks run AS THE CALLER). Client-supplied
+    # `similar_cases` is ignored in that mode and only honoured when auth is disabled (local tests).
+    db_mode = bool(
+        settings.supabase_url and settings.supabase_publishable_key and vision_db.valid_uuid(org_id)
+        and authorization and authorization.lower().startswith("bearer ")
+    )
+    budget: Any = state.vision_budget
     cases: list[Any] = []
-    if similar_cases:
+    if db_mode:
+        db = vision_db.DbClient(settings.supabase_url, settings.supabase_publishable_key,
+                                authorization.split(" ", 1)[1].strip(), client=state.vision_http)
+        budget = vision_db.DbBudget(db, str(org_id))
+        cases = vision_db.fetch_cases(db, str(org_id))
+    elif similar_cases and not settings.require_auth:
         try:
             parsed = json.loads(similar_cases)
             cases = parsed if isinstance(parsed, list) else []
@@ -245,12 +262,27 @@ async def vision_analyze(
     key = sha256_hex(
         f"{caller.user_id}|{org_id}|{image_sha}|{settings.vision_model}|{vision.ANALYSIS_VERSION}|{user_text}".encode()
     )
+    def finish(res: dict[str, Any], dedup: bool) -> dict[str, Any]:
+        out = {**res, "deduplicated": dedup}
+        # Signed per request (binds user, org, client_id) so the DB can verify provenance.
+        if settings.signing_secret and vision_db.valid_uuid(org_id) and vision_db.valid_uuid(client_id):
+            payload = canonical_json({
+                "kind": "vision", "user_id": caller.user_id, "org_id": str(org_id).lower(),
+                "client_id": str(client_id).lower(), "image_sha256": res["image_sha256"],
+                "analysis_version": res["analysis_version"], "model": res.get("model"),
+                "status": res["status"], "reason": res.get("reason"), "output": res.get("output"),
+                "usage": res.get("usage"),
+                "analyzed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            })
+            out["payload"], out["signature"] = payload, sign(payload, settings.signing_secret)
+        return out
+
     with state.vision_cache.key_lock(key):
         cached = state.vision_cache.get(key)
         if cached is not None:
-            return {**cached, "deduplicated": True}
+            return finish(cached, True)
         result = vision.run_analysis(
-            state.vision_provider, state.vision_budget, to_b64(jpeg), user_text,
+            state.vision_provider, budget, to_b64(jpeg), user_text,
             settings.vision_max_image_px, settings.vision_max_output_tokens,
         )
         result = {
@@ -266,4 +298,4 @@ async def vision_analyze(
         # Cache only successes; failures stay retryable.
         if result["status"] == "ok":
             state.vision_cache.put(key, result)
-    return {**result, "deduplicated": False}
+    return finish(result, False)
