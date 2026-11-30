@@ -153,3 +153,29 @@ create policy "org documents: read vision evidence" on storage.objects
       or exists (select 1 from public.vision_reviews r where r.repair_evidence_path = name)
     )
   );
+
+-- Deletion of vision objects (there was no delete policy on org-documents). Only objects that NO
+-- vision record references can be removed: the uploader cleans up after a failed analysis, and an
+-- organisation owner removes evidence after deleting the record (retention / erasure requests).
+create policy "org documents: remove unreferenced vision objects" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'org-documents'
+    and regexp_replace(name, '^.*/', '') like 'vision-%'
+    and (
+      (storage.foldername(name))[2] = (select auth.uid())::text
+      or public.has_org_role(((storage.foldername(name))[1])::uuid, array['owner']::public.org_role[])
+    )
+    and not exists (select 1 from public.vision_analyses a where a.image_path = name)
+    and not exists (select 1 from public.vision_reviews r where r.repair_evidence_path = name)
+  );
+
+-- A DELETE must also pass a SELECT policy. Owners may see every vision object in their own
+-- organisation's folder (including ones whose record was just deleted) so they can erase them.
+create policy "org documents: owner reads own org vision objects" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'org-documents'
+    and regexp_replace(name, '^.*/', '') like 'vision-%'
+    and public.has_org_role(((storage.foldername(name))[1])::uuid, array['owner']::public.org_role[])
+  );

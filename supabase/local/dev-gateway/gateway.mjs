@@ -194,6 +194,18 @@ async function storageApi(req, res, url) {
     res.writeHead(200, { 'content-type': meta.metadata?.mimetype ?? 'application/octet-stream' });
     return res.end(fs.readFileSync(objPath(bucket, name)));
   }
+  if (req.method === 'POST' && rest.startsWith('sign/') && !rest.slice(5).includes('/')) {
+    // Batch form (createSignedUrls): body { expiresIn, paths }, one entry per path, RLS as the caller.
+    const body = await readBody(req);
+    const bucket = rest.slice(5);
+    const exp = Math.floor(Date.now() / 1000) + Math.min(Number(body.expiresIn ?? 60), 3600);
+    const paths = Array.isArray(body.paths) ? body.paths.map(String) : [];
+    const visible = new Set(await withRole(req, async (c) => (await c.query(
+      'select name from storage.objects where bucket_id = $1 and name = any($2::text[])', [bucket, paths])).rows.map((r) => r.name)));
+    return send(res, 200, paths.map((name) => (visible.has(name)
+      ? { error: null, path: name, signedURL: `/object/sign/${bucket}/${encodeURI(name)}?token=${signToken(bucket, name, exp)}&exp=${exp}` }
+      : { error: 'Either the object does not exist or you do not have access to it', path: name, signedURL: null })));
+  }
   if (req.method === 'POST' && rest.startsWith('sign/')) {
     const body = await readBody(req);
     const [bucket, ...parts] = rest.slice(5).split('/'); const name = parts.join('/');

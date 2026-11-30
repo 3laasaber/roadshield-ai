@@ -607,6 +607,15 @@ begin
     perform pg_temp.act_as(u_b);
     select count(*) into v_n from storage.objects where bucket_id = 'org-documents' and name = v_path;
     perform pg_temp.check('V17b another org cannot read the analysed image', v_n = 0, v_n::text);
+    perform pg_temp.act_as_owner();
+    insert into storage.objects (bucket_id, name) values ('org-documents', v_org::text || '/' || u_insp::text || '/vision-orphan.jpg');
+    perform pg_temp.act_as(u_insp);
+    delete from storage.objects where bucket_id = 'org-documents' and name = v_path;
+    select count(*) into v_n from storage.objects where bucket_id = 'org-documents' and name = v_path;
+    perform pg_temp.check('V20 an image referenced by a record cannot be deleted', v_n = 1, v_n::text);
+    delete from storage.objects where bucket_id = 'org-documents' and name = v_org::text || '/' || u_insp::text || '/vision-orphan.jpg';
+    get diagnostics v_n = row_count;
+    perform pg_temp.check('V20b the uploader can remove an unreferenced vision object', v_n = 1, v_n::text);
 
     -- budget: disabled by default (fail closed), owner-set cap, atomic reservation, signed settle
     perform pg_temp.act_as(u_insp);
@@ -650,6 +659,9 @@ begin
     perform public.delete_vision_analysis(v_aid);
     select count(*) into v_n from public.vision_reviews where analysis_id = v_aid;
     perform pg_temp.check('V15 owner deletion cascades reviews', v_n = 0, v_n::text);
+    delete from storage.objects where bucket_id = 'org-documents' and name = v_path;
+    get diagnostics v_n = row_count;
+    perform pg_temp.check('V21 after deleting the record the owner can erase its image', v_n = 1, v_n::text);
     perform pg_temp.act_as_owner();
   end;
 

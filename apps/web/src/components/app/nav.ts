@@ -14,6 +14,7 @@ export const NAV: NavGroup[] = [
     { href: '/app/roads', key: 'roadNetwork', icon: 'route', roles: STAFF },
     { href: '/app/map', key: 'map', icon: 'map', roles: STAFF },
     { href: '/app/inspections', key: 'inspections', icon: 'scan', roles: STAFF },
+    { href: '/app/vision', key: 'vision', icon: 'sparkles', roles: ['owner', 'road_engineer', 'field_inspector'] },
     { href: '/app/reports', key: 'reports', icon: 'alert', roles: STAFF },
     { href: '/app/assets', key: 'assets', icon: 'box', roles: STAFF },
   ] },
