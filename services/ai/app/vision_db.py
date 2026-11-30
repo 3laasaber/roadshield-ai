@@ -14,6 +14,8 @@ from typing import Any
 
 import httpx
 
+from .security import sign
+
 log = logging.getLogger("roadshield.vision_db")
 
 
@@ -41,24 +43,42 @@ class DbClient:
 
 
 class DbBudget:
-    """Durable per-org budget (public.vision_budgets). `reserve` is one atomic UPDATE in SQL."""
+    """Durable per-org budget ledger (public.vision_budgets + vision_budget_reservations).
 
-    def __init__(self, db: DbClient, org_id: str):
-        self.db, self.org_id = db, org_id
+    `reserve` is one atomic UPDATE in SQL and returns a reservation id. `settle` sends the real
+    usage with an HMAC only this service can produce, so a client cannot settle its own
+    reservation at zero. Without a signing secret the budget refuses (fail closed). One instance
+    serves exactly one request.
+    """
+
+    def __init__(self, db: DbClient, org_id: str, signing_secret: str):
+        self.db, self.org_id, self.secret = db, org_id, signing_secret
+        self.reservation: str | None = None
 
     def reserve(self, n: int) -> bool:
+        if not self.secret:
+            log.warning("vision budget: no signing secret, refusing the paid call")
+            return False
         try:
-            return self.db.rpc("reserve_vision_budget", {"p_org": self.org_id, "p_tokens": int(n)}) is True
+            rid = self.db.rpc("reserve_vision_budget", {"p_org": self.org_id, "p_tokens": int(n)})
         except Exception:  # noqa: BLE001 — fail closed on ANY error
             log.warning("vision budget reserve failed; refusing the paid call")
             return False
+        if not valid_uuid(rid):
+            return False  # NULL = refused (disabled or cap reached)
+        self.reservation = str(rid)
+        return True
 
     def settle(self, reserved: int, actual: int) -> None:
+        if not self.reservation:
+            return
+        actual = max(int(actual), 0)
+        sig = sign(f"vision-settle|{self.reservation}|{actual}", self.secret)
         try:
-            self.db.rpc("settle_vision_budget",
-                        {"p_org": self.org_id, "p_reserved": int(reserved), "p_actual": int(actual)})
+            self.db.rpc("settle_vision_budget_signed",
+                        {"p_reservation": self.reservation, "p_actual": actual, "p_signature": sig})
         except Exception:  # noqa: BLE001
-            # The reservation stays held: over-counting spend is the safe direction.
+            # The reservation stays held and is later charged in full: the safe direction.
             log.warning("vision budget settle failed; reservation left in place")
 
 

@@ -245,7 +245,7 @@ async def vision_analyze(
     if db_mode:
         db = vision_db.DbClient(settings.supabase_url, settings.supabase_publishable_key,
                                 authorization.split(" ", 1)[1].strip(), client=state.vision_http)
-        budget = vision_db.DbBudget(db, str(org_id))
+        budget = vision_db.DbBudget(db, str(org_id), settings.signing_secret)
         cases = vision_db.fetch_cases(db, str(org_id))
     elif similar_cases and not settings.require_auth:
         try:

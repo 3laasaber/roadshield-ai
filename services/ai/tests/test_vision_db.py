@@ -28,6 +28,8 @@ def _reset():
 class FakeDb:
     """Stands in for PostgREST. Records calls; behaviour is per-test."""
 
+    RID = str(uuid.uuid4())
+
     def __init__(self, reserve=True, cases=None, status=200):
         self.reserve, self.cases, self.status, self.calls = reserve, cases or [], status, []
 
@@ -38,7 +40,7 @@ class FakeDb:
         if self.status != 200:
             return httpx.Response(self.status, json={"message": "denied"})
         if name == "reserve_vision_budget":
-            return httpx.Response(200, json=self.reserve)
+            return httpx.Response(200, json=self.RID if self.reserve else None)
         if name == "vision_similar_cases":
             return httpx.Response(200, json=self.cases)
         return httpx.Response(200, json=None)
@@ -63,10 +65,12 @@ def test_db_budget_reserved_then_settled_with_callers_own_token(fixture_model):
     r = post(setup(fixture_model, p, db), org_id=ORG).json()
     assert r["status"] == "ok" and p.calls == 1
     names = [c[0] for c in db.calls]
-    assert names.index("reserve_vision_budget") < names.index("settle_vision_budget")
+    assert names.index("reserve_vision_budget") < names.index("settle_vision_budget_signed")
     assert all(c[2] == "Bearer user-token" and c[3] == "pk" for c in db.calls)  # caller JWT, no service key
-    settle = next(c for c in db.calls if c[0] == "settle_vision_budget")[1]
-    assert settle["p_actual"] == 150 and settle["p_org"] == ORG
+    settle = next(c for c in db.calls if c[0] == "settle_vision_budget_signed")[1]
+    assert settle["p_actual"] == 150 and settle["p_reservation"] == FakeDb.RID
+    # Only the service can produce this; the DB verifies it (enterprise_tests V18).
+    assert settle["p_signature"] == sign(f"vision-settle|{FakeDb.RID}|150", SECRET)
 
 
 def test_db_budget_refusal_fails_closed(fixture_model):
@@ -120,3 +124,13 @@ def test_deduplicated_replay_is_resigned_for_the_new_client_id(fixture_model):
 def test_no_signature_without_client_id(fixture_model):
     r = post(setup(fixture_model, MockProvider(text=GOOD), FakeDb()), org_id=ORG).json()
     assert "signature" not in r
+
+
+def test_db_budget_without_signing_secret_refuses_before_any_paid_call(fixture_model):
+    db, p = FakeDb(), MockProvider(text=GOOD)
+    c = setup(fixture_model, p, db)
+    s = settings_for(fixture_model, require_auth=False, vision_budget_tokens=0, signing_secret="")
+    main.app.dependency_overrides[main.get_settings] = lambda: s
+    r = post(c, org_id=ORG).json()
+    assert r["status"] == "manual_fallback" and r["reason"] == "budget_exhausted_or_disabled"
+    assert p.calls == 0 and not any(c[0] == "reserve_vision_budget" for c in db.calls)

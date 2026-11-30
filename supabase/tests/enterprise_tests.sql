@@ -524,6 +524,7 @@ begin
   -- ---- Vision pilot: signed provenance, tenancy, immutability, review memory, budget (V*) ----
   declare
     v_cid uuid := gen_random_uuid(); v_pl text; v_sig text; v_pl2 text; v_aid uuid; v_aid2 uuid; v_bool boolean;
+    v_path text; v_res uuid; v_res2 uuid; v_used bigint; v_held bigint;
   begin
     perform pg_temp.act_as_owner();
     insert into app_private.settings (key, value) values ('ai_signing_secret', 'vision-test-secret')
@@ -534,30 +535,31 @@ begin
         'description', 'x', 'suggested_review_priority', 'elevated', 'uncertainty', 'x'),
       'usage', jsonb_build_object('input_tokens', 10, 'output_tokens', 5), 'analyzed_at', now())::text;
     v_sig := encode(extensions.hmac(v_pl, 'vision-test-secret', 'sha256'), 'hex');
+    v_path := v_org::text || '/' || u_insp::text || '/vision-a.jpg';
 
     perform pg_temp.act_as(u_insp);
-    v_txt := pg_temp.err(format($$select public.record_vision_analysis_signed(%L, %L, 'p/a.jpg', false, null, null, %L, %L)$$,
-      v_org, v_cid, v_pl, repeat('0', 64)));
+    v_txt := pg_temp.err(format($$select public.record_vision_analysis_signed(%L, %L, %L, false, null, null, %L, %L)$$,
+      v_org, v_cid, v_path, v_pl, repeat('0', 64)));
     perform pg_temp.check('V1 a bad signature is rejected', v_txt = 'INVALID_SIGNATURE', v_txt);
-    v_txt := pg_temp.err(format($$select public.record_vision_analysis_signed(%L, %L, 'p/a.jpg', false, null, null, %L, %L)$$,
-      v_org, v_cid, replace(v_pl, 'moderate', 'high'), v_sig));
+    v_txt := pg_temp.err(format($$select public.record_vision_analysis_signed(%L, %L, %L, false, null, null, %L, %L)$$,
+      v_org, v_cid, v_path, replace(v_pl, 'moderate', 'high'), v_sig));
     perform pg_temp.check('V1b a tampered payload is rejected', v_txt = 'INVALID_SIGNATURE', v_txt);
 
-    v_aid := public.record_vision_analysis_signed(v_org, v_cid, 'p/a.jpg', false, null, null, v_pl, v_sig);
+    v_aid := public.record_vision_analysis_signed(v_org, v_cid, v_path, false, null, null, v_pl, v_sig);
     perform pg_temp.check('V2 a correctly signed analysis is recorded', v_aid is not null);
-    v_aid2 := public.record_vision_analysis_signed(v_org, v_cid, 'p/a.jpg', false, null, null, v_pl, v_sig);
+    v_aid2 := public.record_vision_analysis_signed(v_org, v_cid, v_path, false, null, null, v_pl, v_sig);
     perform pg_temp.check('V3 replay with the same client id is idempotent', v_aid2 = v_aid);
     select count(*) into v_n from public.vision_analyses where provenance = 'service_signed' and status = 'ok';
     perform pg_temp.check('V3b recorded row is marked service_signed', v_n = 1, v_n::text);
 
     perform pg_temp.act_as(u_eng);
-    v_txt := pg_temp.err(format($$select public.record_vision_analysis_signed(%L, %L, 'p/a.jpg', false, null, null, %L, %L)$$,
-      v_org, v_cid, v_pl, v_sig));
+    v_txt := pg_temp.err(format($$select public.record_vision_analysis_signed(%L, %L, %L, false, null, null, %L, %L)$$,
+      v_org, v_cid, v_path, v_pl, v_sig));
     perform pg_temp.check('V4 a signed payload cannot be used by a different user', v_txt = 'INVALID_SIGNATURE', v_txt);
 
     perform pg_temp.act_as(u_b);
-    v_txt := pg_temp.err(format($$select public.record_vision_analysis_signed(%L, %L, 'p/a.jpg', false, null, null, %L, %L)$$,
-      v_org, v_cid, v_pl, v_sig));
+    v_txt := pg_temp.err(format($$select public.record_vision_analysis_signed(%L, %L, %L, false, null, null, %L, %L)$$,
+      v_org, v_cid, v_path, v_pl, v_sig));
     perform pg_temp.check('V5 cross-tenant record is denied', v_txt <> '' , v_txt);
     select count(*) into v_n from public.vision_analyses;
     perform pg_temp.check('V6 cross-tenant read sees no analyses', v_n = 0, v_n::text);
@@ -593,22 +595,53 @@ begin
     v_txt := pg_temp.err(format($$select public.delete_vision_analysis(%L)$$, v_aid));
     perform pg_temp.check('V11 only an owner can delete an analysis', v_txt <> '', v_txt);
 
-    -- budget: disabled by default (fail closed), owner-set cap, atomic reservation
+    -- storage paths: only inside the org's own folder; members can read referenced objects
     perform pg_temp.act_as(u_insp);
-    v_bool := public.reserve_vision_budget(v_org, 100);
-    perform pg_temp.check('V12 budget with no cap row refuses (fail closed)', v_bool = false);
+    v_txt := pg_temp.err(format($$select public.record_vision_analysis_signed(%L, %L, %L, false, null, null, %L, %L)$$,
+      v_org, gen_random_uuid(), 'other-org/x.jpg', v_pl, v_sig));
+    perform pg_temp.check('V16 an image path outside the org folder is rejected', v_txt <> '', v_txt);
+    insert into storage.objects (bucket_id, name) values ('org-documents', v_path);
+    perform pg_temp.act_as(u_eng);
+    select count(*) into v_n from storage.objects where bucket_id = 'org-documents' and name = v_path;
+    perform pg_temp.check('V17 an org engineer can read the analysed image', v_n = 1, v_n::text);
+    perform pg_temp.act_as(u_b);
+    select count(*) into v_n from storage.objects where bucket_id = 'org-documents' and name = v_path;
+    perform pg_temp.check('V17b another org cannot read the analysed image', v_n = 0, v_n::text);
+
+    -- budget: disabled by default (fail closed), owner-set cap, atomic reservation, signed settle
+    perform pg_temp.act_as(u_insp);
+    v_res := public.reserve_vision_budget(v_org, 100);
+    perform pg_temp.check('V12 budget with no cap row refuses (fail closed)', v_res is null);
     v_txt := pg_temp.err(format($$select public.set_vision_budget(%L, 1000)$$, v_org));
     perform pg_temp.check('V12b only an owner sets the cap', v_txt <> '', v_txt);
     perform pg_temp.act_as(u_owner);
     perform public.set_vision_budget(v_org, 1000);
     perform pg_temp.act_as(u_insp);
-    v_bool := public.reserve_vision_budget(v_org, 600);
-    perform pg_temp.check('V13 reservation within the cap succeeds', v_bool = true);
-    v_bool := public.reserve_vision_budget(v_org, 600);
-    perform pg_temp.check('V13b reservation beyond the cap is refused', v_bool = false);
-    perform public.settle_vision_budget(v_org, 600, 150);
-    v_bool := public.reserve_vision_budget(v_org, 800);
-    perform pg_temp.check('V13c settling releases unused reservation', v_bool = true);
+    v_res := public.reserve_vision_budget(v_org, 600);
+    perform pg_temp.check('V13 reservation within the cap succeeds', v_res is not null);
+    v_res2 := public.reserve_vision_budget(v_org, 600);
+    perform pg_temp.check('V13b reservation beyond the cap is refused', v_res2 is null);
+    v_txt := pg_temp.err(format($$select public.settle_vision_budget_signed(%L, 0, %L)$$, v_res, repeat('0', 64)));
+    perform pg_temp.check('V18 settling without the service signature is rejected', v_txt = 'INVALID_SIGNATURE', v_txt);
+    perform pg_temp.act_as(u_eng);
+    v_txt := pg_temp.err(format($$select public.settle_vision_budget_signed(%L, 150, %L)$$, v_res,
+      encode(extensions.hmac('vision-settle|' || v_res::text || '|150', 'vision-test-secret', 'sha256'), 'hex')));
+    perform pg_temp.check('V18b another user cannot settle this reservation', v_txt = 'NOT_FOUND', v_txt);
+    perform pg_temp.act_as(u_insp);
+    perform public.settle_vision_budget_signed(v_res, 150,
+      encode(extensions.hmac('vision-settle|' || v_res::text || '|150', 'vision-test-secret', 'sha256'), 'hex'));
+    v_txt := pg_temp.err(format($$select public.settle_vision_budget_signed(%L, 0, %L)$$, v_res,
+      encode(extensions.hmac('vision-settle|' || v_res::text || '|0', 'vision-test-secret', 'sha256'), 'hex')));
+    perform pg_temp.check('V18c a reservation settles only once', v_txt = 'ALREADY_SETTLED', v_txt);
+    v_res2 := public.reserve_vision_budget(v_org, 800);
+    perform pg_temp.check('V13c signed settling releases the unused reservation', v_res2 is not null);
+    perform pg_temp.act_as_owner();
+    update public.vision_budget_reservations set created_at = now() - interval '2 hours' where id = v_res2;
+    perform pg_temp.act_as(u_insp);
+    v_n := public.expire_vision_reservations(v_org, 60);
+    select tokens_used, tokens_reserved into v_used, v_held from public.vision_budgets where org_id = v_org;
+    perform pg_temp.check('V19 a stale reservation is charged in full, never released free',
+      v_n = 1 and v_used = 950 and v_held = 0, format('n=%s used=%s held=%s', v_n, v_used, v_held));
     perform pg_temp.act_as(u_b);
     v_txt := pg_temp.err(format($$select public.reserve_vision_budget(%L, 1)$$, v_org));
     perform pg_temp.check('V14 another org cannot spend this budget', v_txt <> '', v_txt);
