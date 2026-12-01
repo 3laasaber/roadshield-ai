@@ -1,6 +1,8 @@
 import { env, isAiConfigured } from './env';
 import { supabase } from './supabase';
 import type { Detection, HazardCategory } from './types';
+import { AppError } from './errors';
+import { parseVisionResponse, type VisionSigned } from './visionPilot';
 
 /**
  * Client for the RoadShield FastAPI inference service (services/ai).
@@ -127,4 +129,29 @@ export async function analyzeImage(uri: string): Promise<AiOutcome> {
   } catch (error) {
     return { kind: 'failed', reason: `bad_response: ${String(error)}` };
   }
+}
+
+/**
+ * Vision pilot: asks the AI service for a SIGNED triage suggestion. Throws AppError so the field
+ * outbox can decide: network/VISION_UNAVAILABLE retry with back-off, VISION_UNSIGNED stops for review.
+ * `clientId` is the outbox item id; it binds the signature and makes DB recording idempotent.
+ */
+export async function analyzeVision(uri: string, orgId: string, clientId: string, coords: { lat: number; lon: number } | null): Promise<VisionSigned> {
+  if (!isAiConfigured) throw new AppError('VISION_UNAVAILABLE');
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new AppError('NOT_AUTHENTICATED');
+  const form = new FormData();
+  form.append('image', { uri, name: 'road.jpg', type: 'image/jpeg' } as unknown as Blob);
+  form.append('org_id', orgId);
+  form.append('client_id', clientId);
+  if (coords) { form.append('lat', String(coords.lat)); form.append('lon', String(coords.lon)); }
+  const res = await withTimeout(45000, (signal) =>
+    fetch(`${env.aiApiUrl}/v1/vision/analyze`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, body: form, signal }),
+  );
+  if (res.status === 429) throw new AppError('RATE_LIMITED');
+  if (!res.ok) throw new AppError('VISION_UNAVAILABLE');
+  const parsed = parseVisionResponse(await res.json().catch(() => null));
+  if (!parsed) throw new AppError('VISION_UNSIGNED');
+  return parsed;
 }

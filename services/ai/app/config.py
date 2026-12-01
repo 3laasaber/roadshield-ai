@@ -46,6 +46,27 @@ class Settings(BaseSettings):
     cors_origins: str = ""
     """Comma-separated. Native apps do not need CORS; leave empty unless a web client calls this."""
 
+    # --- Anthropic vision (pilot alternative to a custom-trained detector) -------------------
+    # Everything here is OFF until the owner configures it. No default model ID is baked in:
+    # set AI_VISION_MODEL to a current vision-capable Claude model (see docs/VISION_PILOT.md).
+    vision_enabled: bool = False
+    anthropic_api_key: str = ""
+    """Server secret. Never commit, log or return it. Set via the host's secret settings."""
+    vision_model: str = ""
+    anthropic_base_url: str = "https://api.anthropic.com"
+    vision_timeout_s: float = 30.0
+    vision_max_output_tokens: int = 1500
+    """Covers short adaptive thinking plus the JSON reply; truncation -> manual fallback."""
+    vision_effort: str = "low"
+    """output_config.effort (low|medium|high|xhigh|max). Low keeps triage cheap and short."""
+    vision_max_image_px: int = 1568
+    """Longest side after redaction; bounds image tokens and cost."""
+    vision_budget_tokens: int = 0
+    """Hard application-side cap (input+output tokens, process lifetime). 0 = no calls allowed."""
+    vision_rate_limit_per_minute: int = 4
+    vision_send_coarse_location: bool = False
+    """If true, lat/lon rounded to 2 decimals (~1 km) is sent as context. Default: no location."""
+
     # --- Privacy ----------------------------------------------------------------------------
     redact_faces: bool = True
     redact_plates: bool = True
