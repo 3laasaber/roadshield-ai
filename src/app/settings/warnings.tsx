@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
 import { Divider, Segmented, ToggleRow } from '@/components/ui/Controls';
@@ -18,6 +19,12 @@ export default function WarningSettings() {
   const background = useSettings((s) => s.backgroundAlerts);
   const setBackground = useSettings((s) => s.setBackgroundAlerts);
   const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    setBackground(false);
+    void stopBackgroundAlerts().catch(() => undefined);
+  }, [setBackground]);
 
   const toggleBackground = async (on: boolean) => {
     setMessage(null);
@@ -46,8 +53,8 @@ export default function WarningSettings() {
       </Section>
       <Card>
         <ToggleRow icon="volume-high-outline" title={t('warnings.voiceOn')} value={voice} onChange={setVoice} />
-        <Divider />
-        <ToggleRow icon="navigate-circle-outline" title={t('warnings.background')} subtitle={t('warnings.backgroundHelp')} value={background} onChange={(v) => void toggleBackground(v)} />
+        {Platform.OS !== 'android' ? <><Divider />
+        <ToggleRow icon="navigate-circle-outline" title={t('warnings.background')} subtitle={t('warnings.backgroundHelp')} value={background} onChange={(v) => void toggleBackground(v)} /></> : <Notice tone="info" text={t('warnings.notSupported')} />}
       </Card>
       {message ? <Notice tone="warning" text={message} /> : null}
       <Notice tone="info" text={t('route.disclaimer')} />

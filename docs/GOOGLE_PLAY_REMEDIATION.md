@@ -51,3 +51,7 @@ Official policy references:
 - https://support.google.com/googleplay/android-developer/answer/10144311
 
 Status: repository remediation draft only. Console changes, release artifact inspection and on-device tests NOT VERIFIED.
+
+## Android foreground-only candidate
+
+This branch disables Android background location and location foreground-service permission, blocks plugin-generated permissions, prevents Android background task execution and removes the Android background toggle. Foreground GPS and route preview remain available; iOS optional background alerts are unchanged. Added in-app English/Arabic independence and location notices. Candidate versionCode in local config is 2; EAS remote versioning must be checked to ensure the actual signed AAB code exceeds all previously uploaded codes. Build, manifest inspection, CI and device tests remain required. This change does not correct Play Console Data safety automatically; both location categories must still be declared.

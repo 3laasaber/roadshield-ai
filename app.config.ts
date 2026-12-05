@@ -53,7 +53,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: BUNDLE_ID,
-    versionCode: 1,
+    versionCode: 2,
     ...(GOOGLE_SERVICES ? { googleServicesFile: GOOGLE_SERVICES } : {}),
     adaptiveIcon: {
       backgroundColor: '#070F1E',
@@ -65,14 +65,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     permissions: [
       'ACCESS_COARSE_LOCATION',
       'ACCESS_FINE_LOCATION',
-      'ACCESS_BACKGROUND_LOCATION',
-      'FOREGROUND_SERVICE',
-      'FOREGROUND_SERVICE_LOCATION',
       'CAMERA',
       'POST_NOTIFICATIONS',
       'VIBRATE',
     ],
-    blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW'],
+    blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.ACCESS_BACKGROUND_LOCATION', 'android.permission.FOREGROUND_SERVICE_LOCATION'],
   },
   web: { bundler: 'metro', favicon: './assets/favicon.png' },
   plugins: [
@@ -98,8 +95,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
           'RoadShield AI uses your location to pin hazard reports and show verified hazards near you.',
         locationAlwaysAndWhenInUsePermission:
           'If you turn on background hazard alerts, RoadShield AI uses your location while the app is closed to warn you about verified hazards nearby.',
-        isAndroidBackgroundLocationEnabled: true,
-        isAndroidForegroundServiceEnabled: true,
+        isAndroidBackgroundLocationEnabled: false,
+        isAndroidForegroundServiceEnabled: false,
         isIosBackgroundLocationEnabled: true,
       },
     ],
