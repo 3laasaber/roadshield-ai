@@ -9,7 +9,8 @@
         "EXPO_PUBLIC_SUPABASE_URL": "https://vdfvoxvkxicemgqrsxjh.supabase.co",
         "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_C8YpibzT5LUACU0GHM4Tkg_1cKc3PG1",
         "EXPO_PUBLIC_ROUTING_URL": "https://router.project-osrm.org",
-        "EXPO_PUBLIC_VISION_PILOT": "true"
+        "EXPO_PUBLIC_VISION_PILOT": "true",
+        "EXPO_PUBLIC_USE_RN_FETCH": "true"
       }
     },
     "development": {
@@ -42,7 +43,10 @@
       "android": {
         "buildType": "app-bundle"
       },
-      "environment": "production"
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_VISION_PILOT": "false"
+      }
     }
   },
   "submit": {

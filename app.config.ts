@@ -124,6 +124,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         defaultChannel: 'default',
       },
     ],
+    './plugins/withReleaseSigning',
+    './plugins/withoutLocationServices',
     ['react-native-maps', ANDROID_MAPS_KEY ? { androidGoogleMapsApiKey: ANDROID_MAPS_KEY } : {}],
   ],
   experiments: { typedRoutes: false },

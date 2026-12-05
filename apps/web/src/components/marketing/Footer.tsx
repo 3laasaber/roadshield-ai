@@ -9,7 +9,7 @@ export function MarketingFooter({ locale }: { locale: Locale }) {
     { title: n.product, links: [['/platform', n.platform], ['/vision', n.vision], ['/finance', n.finance], ['/predictive-maintenance', n.predictive], ['/technology', n.technology]] },
     { title: n.solutions, links: [['/solutions', n.solutions], ['/solutions/government', n.government], ['/solutions/contractors', n.contractors], ['/pricing', n.pricing]] },
     { title: n.company, links: [['/about', n.about], ['/contact', n.contact], ['/demo', n.demo], ['/sign-in', n.signIn]] },
-    { title: n.legal, links: [['/security', n.security], ['/credits', m.footer.credits]] },
+    { title: n.legal, links: [['/security', n.security], ['/privacy', locale === 'ar' ? 'الخصوصية' : 'Privacy'], ['/account-deletion', locale === 'ar' ? 'حذف الحساب' : 'Delete account'], ['/credits', m.footer.credits]] },
   ];
   return (
     <footer className="border-t border-white/8 bg-[#141922] text-[#bdb7a9]">
@@ -17,6 +17,9 @@ export function MarketingFooter({ locale }: { locale: Locale }) {
         <div>
           <Logo dark />
           <p className="mt-4 max-w-xs text-sm leading-relaxed">{m.footer.tagline}</p>
+          <p className="mt-3 max-w-xs text-xs leading-relaxed">{locale === 'ar'
+            ? 'RoadShield AI منصة مستقلة، غير تابعة لأي جهة حكومية ولا تمثلها.'
+            : 'RoadShield AI is an independent platform. It is not affiliated with and does not represent any government entity.'}</p>
         </div>
         {cols.map((c) => (
           <div key={c.title}>

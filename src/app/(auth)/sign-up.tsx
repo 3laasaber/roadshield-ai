@@ -61,6 +61,7 @@ export default function SignUp() {
 
   return (
     <AuthShell title={t('auth.signUp')} subtitle={t('auth.createSubtitle')} back>
+      <Notice tone="info" text={t('onboarding.independence')} />
       {error ? <Notice tone="danger" text={error} /> : null}
       {field('fullName', { label: t('auth.fullName'), icon: 'person-outline', autoComplete: 'name', textContentType: 'name' })}
       {field('email', {

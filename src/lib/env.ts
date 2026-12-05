@@ -13,6 +13,7 @@ export const env = {
   aiApiUrl: trimSlash(process.env.EXPO_PUBLIC_AI_API_URL) || 'https://roadshield-vision-api.vercel.app',
   routingUrl: trimSlash(process.env.EXPO_PUBLIC_ROUTING_URL) || 'https://router.project-osrm.org',
   supportEmail: (process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? '').trim(),
+  websiteUrl: trimSlash(process.env.EXPO_PUBLIC_WEBSITE_URL) || 'https://roadshield-ai-eg.vercel.app',
 } as const;
 
 export const isSupabaseConfigured = env.supabaseUrl.startsWith('https://') && env.supabaseKey.length > 20;
