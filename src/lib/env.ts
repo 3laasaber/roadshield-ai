@@ -6,8 +6,10 @@
 const trimSlash = (value: string | undefined) => (value ?? '').trim().replace(/\/+$/, '');
 
 export const env = {
-  supabaseUrl: trimSlash(process.env.EXPO_PUBLIC_SUPABASE_URL),
-  supabaseKey: (process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '').trim(),
+  // Production defaults (public: the same values are in eas.json) so that local release builds,
+  // which do not read eas.json, still reach the backend. EXPO_PUBLIC_* overrides them.
+  supabaseUrl: trimSlash(process.env.EXPO_PUBLIC_SUPABASE_URL) || 'https://vdfvoxvkxicemgqrsxjh.supabase.co',
+  supabaseKey: (process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '').trim() || 'sb_publishable_C8YpibzT5LUACU0GHM4Tkg_1cKc3PG1',
   // Public owner-hosted demo endpoint: no secret is embedded in the app.
   // Explicit EXPO_PUBLIC_AI_API_URL still overrides this for other deployments.
   aiApiUrl: trimSlash(process.env.EXPO_PUBLIC_AI_API_URL) || 'https://roadshield-vision-api.vercel.app',
