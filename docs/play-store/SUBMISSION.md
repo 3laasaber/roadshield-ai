@@ -1,4 +1,34 @@
-# RoadShield AI — Google Play Internal Testing submission
+# RoadShield AI — Google Play submission
+
+## Current: 1.0.0 (versionCode 2), Production resubmission after the 5 Dec 2026 rejection
+| Item | Value |
+|---|---|
+| File | `~/Desktop/RoadShield-GooglePlay/RoadShield-AI-1.0.0-vc2.aab` (84,634,785 bytes) |
+| SHA-256 | `a5312dfbb51160c74a53aa441c9a01bf24ef78049f31cb694146c27664ccd0bc` |
+| Built from | `release/camera-from-source` @ `389bb82` (merged to `main` as `8eeea57`, PR #25) |
+| Signer | same upload key as vc1 (SHA-256 `25:EB:0E:…:36:A0`) |
+| Permissions | COARSE/FINE location, CAMERA, INTERNET, NETWORK/WIFI state, POST_NOTIFICATIONS, VIBRATE, WAKE_LOCK, RECEIVE_BOOT_COMPLETED, FOREGROUND_SERVICE (no type), legacy storage (maxSdk 32), launcher-badge permissions. **No** background location, location FGS, AD_ID, biometric, RECORD_AUDIO. No ML Kit barcode/tflite. |
+
+Rejection fixes (vc1, 5 Dec 2026): (a) Misleading Claims / missing source for government information: the listing,
+app (onboarding, sign-up, Privacy) and website now state the app is independent and list data sources;
+(b) Data safety: precise + approximate location declared (collected and shared, see DATA_SAFETY.md).
+
+Verified on an Android emulator (API 36) with this exact AAB, 5 Dec 2026: reviewer sign-in; foreground-only
+location prompt (no "all the time" option); photo → live AI analysis (pothole 61%, model
+`roadshield-rdd-yolov8s`); draft saved offline; Privacy screen independence text and policy link opening the live
+site; no entries in the crash buffer. Not submitted: no report was sent to production from the test.
+
+Bug found during this test and fixed: local Gradle release builds do not read `eas.json`, so the first vc2 build
+had no Supabase URL and every sign-in showed "No connection". `src/lib/env.ts` now defaults to the public
+production values (389bb82).
+
+Play Console: production release "2 (1.0.0)" is saved as a draft with EN-GB/AR release notes and vc1 not included.
+**Owner action:** upload the vc2 AAB to that draft (browser automation cannot upload an 84 MB file), then
+Next → resolve any warnings → Send changes for review.
+
+---
+
+# Previous: Internal Testing submission (versionCode 1)
 
 Prepared 1 Dec 2026. Everything below was checked on this machine unless marked otherwise.
 
