@@ -108,6 +108,9 @@ export default function Onboarding() {
       />
 
       <View style={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 20, gap: 22 }}>
+        <Text variant="caption" tone="muted" center>
+          {t('onboarding.independence')}
+        </Text>
         <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }} accessibilityElementsHidden>
           {SLIDES.map((s, i) => (
             <Dot key={s.key} active={i === index} />

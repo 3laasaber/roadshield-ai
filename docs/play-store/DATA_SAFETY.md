@@ -10,9 +10,12 @@ whenever data handling changes. Play Console → Policy → App content.
 | Is all of the user data collected by your app encrypted in transit? | **Yes** | HTTPS only: Supabase, AI service (`https://`), OSRM (`https://`), Expo push |
 | Do you provide a way for users to request that their data is deleted? | **Yes**: in-app (Profile → Privacy → Delete account) and web URL `https://roadshield-ai-eg.vercel.app/account-deletion` | `src/app/settings/delete-account.tsx`, `supabase/functions/delete-account` |
 | Account creation method | Username/email and password | `src/app/(auth)/sign-up.tsx` |
-| Delete account URL | `https://roadshield-ai-eg.vercel.app/account-deletion` | live only after the website redeploy |
+| Delete account URL | `https://roadshield-ai-eg.vercel.app/account-deletion` | live (HTTP 200, checked 5 Dec 2026) |
 
 ## Data types
+Location is marked **Required** (conservative): reporting needs a hazard location, and the app cannot
+prevent a coarse/precise fix from being sent once the user grants permission and submits.
+
 "Shared" below means sent to a third party that is not acting only as our service provider.
 Supabase, Vercel (our AI service) and the Expo/FCM push service are service providers, so their
 processing is "collected", not "shared".
@@ -22,8 +25,8 @@ processing is "collected", not "shared".
 | Personal info → Name | Yes | No | Required | Account management, App functionality | full name at sign-up |
 | Personal info → Email address | Yes | No | Required | Account management, App functionality | sign-in, account email |
 | Personal info → User IDs | Yes | No | Required | Account management, App functionality | internal account UUID |
-| Location → Precise location | Yes | **Yes** (OSRM routing) | Optional | App functionality | hazard position on reports (GPS); nearby hazards; route start/end sent to `router.project-osrm.org` |
-| Location → Approximate location | Yes | **Yes** (OSRM routing) | Optional | App functionality | city / coarse area for nearby hazards |
+| Location → Precise location | Yes | **Yes** (OSRM routing) | Required | App functionality | GPS position of reports (stored, shown with verified reports); saved places; nearby-hazard queries; route start/end sent to `router.project-osrm.org`. Flagged by Google on vc1 (5 Dec 2026). |
+| Location → Approximate location | Yes | **Yes** (OSRM routing) | Required | App functionality | ACCESS_COARSE_LOCATION may yield approximate fixes; city/area of reports; map-area (bbox) hazard queries. Flagged by Google on vc1 (5 Dec 2026). |
 | Photos and videos → Photos | Yes | No | Required to report | App functionality | report photos; analysed by our AI service with face/plate blurring; no video |
 | App activity → Other user-generated content | Yes | No | Required to report | App functionality | report description, inspections, work logs (staff) |
 | App activity → App interactions | No | — | — | — | no analytics SDK |
@@ -35,7 +38,7 @@ processing is "collected", not "shared".
 Ephemeral processing: No (photos and reports are stored).
 Data collected only in transit: No.
 
-**If you enable the Vision pilot (`EXPO_PUBLIC_VISION_PILOT=true`) in a later build:** field-staff photos are
+**The Vision pilot is OFF in store builds (`eas.json` production env and local `.env`). If you enable it later:** field-staff photos are
 sent (after redaction) to Anthropic by the server. Anthropic is a service provider for that analysis,
 but update the privacy policy to name it before enabling it.
 
@@ -49,7 +52,7 @@ but update the privacy policy to name it before enabling it.
 | Target audience | 18 and over (avoid the Families policy; the app shows a do-not-use-while-driving warning) |
 | News app | No |
 | COVID-19 contact tracing/status | No |
-| Government app | **No**, unless a government body publishes it under its own developer account. Do not imply official affiliation. |
+| Government app | **No**. RoadShield AI is independent; the listing, app (onboarding, sign-up, Privacy screen) and website state it is not affiliated with any government entity. It shows no official government information; data sources (users, OpenStreetMap, OSRM) are linked in the full description. |
 | Financial features | None |
 | Health | None |
 | Permissions declarations | None needed for this build: no `ACCESS_BACKGROUND_LOCATION`, no `FOREGROUND_SERVICE_LOCATION`, no SMS/call log, no all-files access. Verified with `aapt2 dump permissions` on the built bundle (see SUBMISSION.md). |

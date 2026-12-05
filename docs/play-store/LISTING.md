@@ -12,79 +12,87 @@ Character limits checked: title ≤ 30, short description ≤ 80, full descripti
 | Tags | Road safety, Maps |
 | Contact email | **owner to provide** (must be monitored; shown publicly) |
 | Website | https://roadshield-ai-eg.vercel.app |
-| Privacy policy | https://roadshield-ai-eg.vercel.app/privacy (live only after the website is redeployed) |
+| Privacy policy | https://roadshield-ai-eg.vercel.app/privacy |
 
 ## English (en-US)
 **App name:** RoadShield AI
 
 **Short description:**
-Report potholes and road damage, track repairs, get alerts on verified hazards.
+Independent app to report potholes and road damage and follow report status.
 
 **Full description:**
-RoadShield AI helps citizens and road authorities make roads safer together.
+RoadShield AI is an independent road-condition reporting app. It is not affiliated with, endorsed by, or acting for any government entity. Reports made in RoadShield AI are not official government complaints and are not automatically sent to any government authority. The app does not provide official government information.
 
-REPORT A HAZARD IN SECONDS
+REPORT ROAD DAMAGE
 • Photograph a pothole, crack or damaged road surface, or pick a photo you already took.
-• The app suggests the type of damage with RoadShield's road-damage detection model. You always confirm or correct it.
-• Pin the location with GPS, add severity and a short description, and send.
-• No signal? Reports are saved on your phone and sent automatically when you are back online.
+• The app suggests the type of damage with RoadShield's road-damage detection model. Suggestions can be wrong: you always confirm or correct them.
+• Add the location with GPS or by picking a point, add severity and a short description, and send.
+• No signal? Reports are saved on your phone and sent when you are back online.
 
-PRIVACY BUILT IN
+PRIVACY
 • Photos are re-encoded on your phone, removing hidden GPS and camera metadata.
-• Faces and licence plates detected in photos are blurred before analysis.
+• Faces and licence plates detected in photos are blurred before analysis (best effort).
 • Your name and email are never shown publicly.
+• Delete your account at any time in the app (Profile → Privacy → Delete account).
 
-TRACK WHAT HAPPENS NEXT
-• Follow each report from submitted to verified, assigned and resolved.
-• Get a notification when the status of your report changes.
-• Confirm hazards other people reported, so authorities can prioritise.
+FOLLOW YOUR REPORTS
+• Follow each report's status inside RoadShield AI after review by the team or organization handling it.
+• Get a notification when the status of your report changes (if you allow notifications).
+• Confirm hazards other people reported.
 
-SEE HAZARDS NEAR YOU
-• Browse verified hazards around you, nearest first.
-• Get warnings about verified hazards near you while the app is open.
+HAZARDS NEAR YOU
+• Browse reports verified on the platform around you, nearest first.
+• Get warnings about verified reports near you while the app is open.
 
-FOR ROAD AUTHORITIES AND FIELD TEAMS
-Members of verified road organizations can record inspections, defects, work progress with evidence photos and actual costs from the field, even offline.
+FOR ROAD-MAINTENANCE TEAMS
+Members of road-maintenance organizations registered on the platform can record inspections, defects, work progress with evidence photos and costs from the field, even offline.
+
+DATA SOURCES
+Hazard reports come from RoadShield AI users and platform records, not from official government records. Road names and map data, where shown, come from the user's device map services and OpenStreetMap contributors (https://www.openstreetmap.org/copyright). Route previews use the OSRM routing service (https://project-osrm.org).
+
+RoadShield AI is not an emergency service and does not guarantee road safety. Do not use the app while driving: pull over safely or ask a passenger.
 
 English and Arabic, light and dark mode.
-
-Please do not use the app while driving. Pull over safely or ask a passenger.
 
 ## Arabic (ar)
 **اسم التطبيق:** RoadShield AI
 
 **وصف قصير:**
-أبلغ عن الحفر وأضرار الطرق، وتابع الإصلاح، واحصل على تنبيهات بالمخاطر المؤكدة.
+تطبيق مستقل للإبلاغ عن الحفر وأضرار الطرق ومتابعة حالة البلاغات.
 
 **الوصف الكامل:**
-يساعد RoadShield AI المواطنين وجهات الطرق على جعل الطرق أكثر أمانًا معًا.
+RoadShield AI تطبيق مستقل للإبلاغ عن حالة الطرق، وهو غير تابع لأي جهة حكومية ولا يحظى بتأييدها ولا يعمل نيابةً عنها. البلاغات داخل التطبيق ليست شكاوى حكومية رسمية ولا تُرسل تلقائيًا إلى أي جهة حكومية، ولا يقدّم التطبيق معلومات حكومية رسمية.
 
-أبلغ عن خطر في ثوانٍ
+أبلغ عن أضرار الطرق
 • صوّر حفرة أو شرخًا أو سطح طريق متضررًا، أو اختر صورة التقطتها من قبل.
-• يقترح التطبيق نوع الضرر باستخدام نموذج RoadShield لاكتشاف أضرار الطرق، وأنت من يؤكده أو يصححه دائمًا.
-• حدّد الموقع عبر GPS، وأضف الشدة ووصفًا قصيرًا، ثم أرسل.
-• لا توجد إشارة؟ يُحفظ البلاغ على هاتفك ويُرسل تلقائيًا عند عودة الاتصال.
+• يقترح التطبيق نوع الضرر باستخدام نموذج RoadShield لاكتشاف أضرار الطرق. قد تكون الاقتراحات خاطئة، وأنت من يؤكدها أو يصححها دائمًا.
+• أضف الموقع عبر GPS أو باختيار نقطة، وأضف الشدة ووصفًا قصيرًا، ثم أرسل.
+• لا توجد إشارة؟ يُحفظ البلاغ على هاتفك ويُرسل عند عودة الاتصال.
 
-خصوصية مدمجة
+الخصوصية
 • يُعاد ترميز الصور على هاتفك لإزالة بيانات الموقع والكاميرا المخفية.
-• تُطمس الوجوه ولوحات السيارات المكتشفة في الصور قبل التحليل.
+• تُطمس الوجوه ولوحات السيارات المكتشفة في الصور قبل التحليل (بأفضل جهد).
 • لا يظهر اسمك أو بريدك الإلكتروني للعامة أبدًا.
+• احذف حسابك في أي وقت من التطبيق (حسابي ← الخصوصية ← حذف الحساب).
 
-تابع ما يحدث بعد ذلك
-• تابع كل بلاغ من الإرسال إلى التحقق والإسناد والإصلاح.
-• احصل على إشعار عند تغيّر حالة بلاغك.
-• أكّد المخاطر التي أبلغ عنها الآخرون لتساعد الجهات على ترتيب الأولويات.
+تابع بلاغاتك
+• تابع حالة كل بلاغ داخل RoadShield AI بعد مراجعته من الفريق أو الجهة التي تتولاه.
+• احصل على إشعار عند تغيّر حالة بلاغك (إذا سمحت بالإشعارات).
+• أكّد المخاطر التي أبلغ عنها الآخرون.
 
-شاهد المخاطر القريبة منك
-• تصفح المخاطر المؤكدة حولك، الأقرب أولًا.
-• احصل على تحذيرات من المخاطر المؤكدة القريبة أثناء فتح التطبيق.
+المخاطر القريبة منك
+• تصفح البلاغات المؤكدة على المنصة حولك، الأقرب أولًا.
+• احصل على تحذيرات من البلاغات المؤكدة القريبة أثناء فتح التطبيق.
 
-لجهات الطرق والفرق الميدانية
-يستطيع أعضاء جهات الطرق المعتمدة تسجيل الفحوصات والعيوب وتقدم العمل مع صور الإثبات والتكاليف الفعلية من الميدان، حتى دون اتصال.
+لفرق صيانة الطرق
+يستطيع أعضاء جهات صيانة الطرق المسجلة على المنصة تسجيل الفحوصات والعيوب وتقدم العمل مع صور الإثبات والتكاليف من الميدان، حتى دون اتصال.
+
+مصادر البيانات
+مصدر البلاغات هو مستخدمو RoadShield AI وسجلات المنصة، وليس سجلات حكومية رسمية. أسماء الطرق وبيانات الخرائط، عند عرضها، مصدرها خدمات الخرائط في جهاز المستخدم ومساهمو OpenStreetMap (https://www.openstreetmap.org/copyright). تستخدم معاينة المسارات خدمة OSRM (https://project-osrm.org).
+
+RoadShield AI ليس خدمة طوارئ ولا يضمن سلامة الطرق. لا تستخدم التطبيق أثناء القيادة: توقف بأمان أو اطلب من أحد الركاب.
 
 بالعربية والإنجليزية، مع الوضعين الفاتح والداكن.
-
-يُرجى عدم استخدام التطبيق أثناء القيادة. توقف بأمان أو اطلب من أحد الركاب.
 
 ## Graphics checklist
 | Asset | Requirement | Status |

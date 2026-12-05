@@ -17,6 +17,9 @@ export function MarketingFooter({ locale }: { locale: Locale }) {
         <div>
           <Logo dark />
           <p className="mt-4 max-w-xs text-sm leading-relaxed">{m.footer.tagline}</p>
+          <p className="mt-3 max-w-xs text-xs leading-relaxed">{locale === 'ar'
+            ? 'RoadShield AI منصة مستقلة، غير تابعة لأي جهة حكومية ولا تمثلها.'
+            : 'RoadShield AI is an independent platform. It is not affiliated with and does not represent any government entity.'}</p>
         </div>
         {cols.map((c) => (
           <div key={c.title}>
