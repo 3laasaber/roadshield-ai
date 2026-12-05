@@ -425,6 +425,8 @@ const en = {
   },
   privacyScreen: {
     title: 'Privacy',
+    independence: 'RoadShield AI is independent and does not represent a government entity. Reports are not official government complaints.',
+    locationDisclosure: 'With your permission, precise or approximate location is used for reports and nearby hazards. Report coordinates are sent to our service and may be retained or displayed with verified reports. Route endpoints are sent to an external routing provider. On Android, location alerts operate only while the app is in use.',
     body1: 'Photos are re-encoded on your phone before upload, which removes hidden metadata such as GPS tags and camera details.',
     body2: 'When the AI service is available it blurs detected faces and number plates. Every photo is reviewed before it can appear publicly.',
     body3: 'Your name and email are never shown to other citizens. Reports stay as anonymous public-safety records if you delete your account.',

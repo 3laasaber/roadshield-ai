@@ -18,13 +18,13 @@ export default function Privacy() {
     <Screen back title={t('privacyScreen.title')}>
       <Card>
         <View style={{ gap: 14 }}>
-          {(['body1', 'body2', 'body3'] as const).map((k) => (
+          {(['independence', 'locationDisclosure', 'body1', 'body2', 'body3'] as const).map((k) => (
             <Text key={k}>{t(`privacyScreen.${k}`)}</Text>
           ))}
         </View>
       </Card>
       <Card>
-        <ListRow icon="warning-outline" iconColor={p.warning} title={t('warnings.settingsTitle')} subtitle={t('warnings.background')} onPress={() => router.push('/settings/warnings')} />
+        <ListRow icon="warning-outline" iconColor={p.warning} title={t('warnings.settingsTitle')} subtitle={t('warnings.distance')} onPress={() => router.push('/settings/warnings')} />
       </Card>
       <Button
         variant="secondary"

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import i18n from 'i18next';
+import { Platform } from 'react-native';
 import { nearbyHazards } from './api/hazards';
 import { bboxOf, haversine } from './geo';
 import { initI18n } from './i18n';
@@ -49,6 +50,10 @@ async function hazardsAround(lat: number, lng: number, radius: number): Promise<
 
 if (!TaskManager.isTaskDefined(BACKGROUND_TASK)) {
   TaskManager.defineTask<{ locations: Location.LocationObject[] }>(BACKGROUND_TASK, async ({ data, error }) => {
+    if (Platform.OS === 'android') {
+      await Location.stopLocationUpdatesAsync(BACKGROUND_TASK).catch(() => undefined);
+      return;
+    }
     if (error || !data?.locations?.length) return;
     const settings = await readSettings();
     if (!settings.enabled) {
@@ -75,6 +80,7 @@ if (!TaskManager.isTaskDefined(BACKGROUND_TASK)) {
 }
 
 export async function startBackgroundAlerts(): Promise<'started' | 'denied' | 'unsupported'> {
+  if (Platform.OS === 'android') return 'unsupported';
   if (!(await Location.isBackgroundLocationAvailableAsync())) return 'unsupported';
   const fg = await Location.requestForegroundPermissionsAsync();
   if (fg.status !== 'granted') return 'denied';
