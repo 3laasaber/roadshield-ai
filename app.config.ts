@@ -69,7 +69,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'POST_NOTIFICATIONS',
       'VIBRATE',
     ],
-    blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.ACCESS_BACKGROUND_LOCATION', 'android.permission.FOREGROUND_SERVICE_LOCATION'],
+    blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.USE_BIOMETRIC', 'android.permission.USE_FINGERPRINT', 'android.permission.ACCESS_BACKGROUND_LOCATION', 'android.permission.FOREGROUND_SERVICE_LOCATION'],
   },
   web: { bundler: 'metro', favicon: './assets/favicon.png' },
   plugins: [
@@ -106,6 +106,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         cameraPermission: 'RoadShield AI uses the camera to photograph road damage you want to report.',
         microphonePermission: false,
         recordAudioAndroid: false,
+        // No barcode scanning in the app: keeps Google ML Kit (and its usage logging) out of the build.
+        barcodeScannerEnabled: false,
       },
     ],
     [
