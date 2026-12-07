@@ -43,6 +43,8 @@ class FakeDb:
             return httpx.Response(200, json=self.RID if self.reserve else None)
         if name == "vision_similar_cases":
             return httpx.Response(200, json=self.cases)
+        if name == "settle_vision_budget_signed":
+            return httpx.Response(204)  # real PostgREST: void RPC => empty 204
         return httpx.Response(200, json=None)
 
 
@@ -71,6 +73,23 @@ def test_db_budget_reserved_then_settled_with_callers_own_token(fixture_model):
     assert settle["p_actual"] == 150 and settle["p_reservation"] == FakeDb.RID
     # Only the service can produce this; the DB verifies it (enterprise_tests V18).
     assert settle["p_signature"] == sign(f"vision-settle|{FakeDb.RID}|150", SECRET)
+
+
+def test_settle_204_empty_body_is_success_not_a_failure(caplog):
+    """Regression: PostgREST 204 on settle used to raise in r.json() and leave the reservation held."""
+    from app.vision_db import DbBudget, DbClient
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(204)
+
+    db = DbClient("https://x.supabase.co", "pk", "tok",
+                  client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert db.rpc("settle_vision_budget_signed", {}) is None
+    b = DbBudget(db, ORG, "secret")
+    b.reservation = str(uuid.uuid4())
+    with caplog.at_level("WARNING", logger="roadshield.vision_db"):
+        b.settle(100, 42)
+    assert "settle failed" not in caplog.text
 
 
 def test_db_budget_refusal_fails_closed(fixture_model):
