@@ -1,0 +1,43 @@
+{
+ "note": "Real responses recorded from the production AI service on 2026-12-07 for a CC BY-SA 4.0 test photo (test account). Signatures cannot be re-created without the server secret.",
+ "citizen": {
+  "payload": "{\"analyzed_at\":\"2026-12-07T17:01:23+00:00\",\"conf_threshold\":0.25,\"detection_id\":\"1cea43cb-f764-4e5a-8c90-2a87933a587d\",\"detections\":[],\"image_height\":660,\"image_sha256\":\"45ffc12ecfb1af8e9ff8e20fa2d47bb88d021047af23666a0bf446db44a13f0c\",\"image_width\":880,\"inference_ms\":494,\"low_confidence\":true,\"model_name\":\"roadshield-rdd-yolov8s\",\"model_version\":\"YOLOv8_Small_RDD@7f2ceb8f6f3d\",\"requested_by\":\"b51084eb-81cf-4c4b-9ea1-d8ccd1190c33\",\"top_category\":null,\"top_confidence\":null}",
+  "signature": "7969ee3adaf18d01063b3b85f3b97966b1342ece06d589039334ea147713e4bb",
+  "privacy": {
+   "faces": 0,
+   "plates": 0,
+   "applied": false
+  },
+  "redacted_image_b64": null
+ },
+ "vision": {
+  "status": "ok",
+  "reason": null,
+  "output": {
+   "damage_type": "pothole",
+   "severity": "high",
+   "description": "Asphalt road with multiple potholes where the surface layer has broken away, exposing loose gravel and base material, with fragmented asphalt slabs between them. A distinct bowl-shaped hole holds gravel and fallen leaves. The surrounding pavement shows extensive interconnected alligator-style cracking and longitudinal cracks across the background.",
+   "suggested_review_priority": "urgent_review",
+   "uncertainty": "Cannot determine pothole depth or exact extent from a single photo. Lane position, traffic volume and road classification are unknown. Lighting and the leaves may hide finer cracks or edges. Severity is based on visual appearance only."
+  },
+  "usage": {
+   "input_tokens": 1604,
+   "output_tokens": 238
+  },
+  "model": "claude-opus-5-5",
+  "analysis_version": "vision-v1",
+  "requested_model": "claude-opus-5-5",
+  "image_sha256": "73a06d5a49ad30642a8bfad55c0a176e579fa803ea1c97bc194655a667b590bf",
+  "privacy": {
+   "faces": 0,
+   "plates": 0,
+   "applied": false
+  },
+  "location_sent": false,
+  "notice": "AI suggestion from a third-party model, not RoadShield-trained. Staff must review.",
+  "analyzed_at": "2026-12-07T17:01:29+00:00",
+  "deduplicated": false,
+  "payload": "{\"analysis_version\":\"vision-v1\",\"analyzed_at\":\"2026-12-07T17:01:29+00:00\",\"client_id\":\"e6cbcf40-f244-4ca4-a240-836c8658701e\",\"image_sha256\":\"73a06d5a49ad30642a8bfad55c0a176e579fa803ea1c97bc194655a667b590bf\",\"kind\":\"vision\",\"model\":\"claude-opus-5-5\",\"org_id\":\"57a290e1-6b96-4443-aa5d-423c1a10a2bd\",\"output\":{\"damage_type\":\"pothole\",\"description\":\"Asphalt road with multiple potholes where the surface layer has broken away, exposing loose gravel and base material, with fragmented asphalt slabs between them. A distinct bowl-shaped hole holds gravel and fallen leaves. The surrounding pavement shows extensive interconnected alligator-style cracking and longitudinal cracks across the background.\",\"severity\":\"high\",\"suggested_review_priority\":\"urgent_review\",\"uncertainty\":\"Cannot determine pothole depth or exact extent from a single photo. Lane position, traffic volume and road classification are unknown. Lighting and the leaves may hide finer cracks or edges. Severity is based on visual appearance only.\"},\"reason\":null,\"status\":\"ok\",\"usage\":{\"input_tokens\":1604,\"output_tokens\":238},\"user_id\":\"b51084eb-81cf-4c4b-9ea1-d8ccd1190c33\"}",
+  "signature": "9e1b80ca3fe8a181fb7ea89168fd1e788a405222ed0c4f8c0bb1c6ef52b01eb8"
+ }
+}

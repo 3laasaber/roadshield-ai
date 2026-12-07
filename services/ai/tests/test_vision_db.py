@@ -43,6 +43,8 @@ class FakeDb:
             return httpx.Response(200, json=self.RID if self.reserve else None)
         if name == "vision_similar_cases":
             return httpx.Response(200, json=self.cases)
+        if name == "settle_vision_budget_signed":
+            return httpx.Response(204)  # PostgREST: void function -> 204 No Content, empty body
         return httpx.Response(200, json=None)
 
 
@@ -134,3 +136,54 @@ def test_db_budget_without_signing_secret_refuses_before_any_paid_call(fixture_m
     r = post(c, org_id=ORG).json()
     assert r["status"] == "manual_fallback" and r["reason"] == "budget_exhausted_or_disabled"
     assert p.calls == 0 and not any(c[0] == "reserve_vision_budget" for c in db.calls)
+
+
+def test_cached_result_is_not_served_after_membership_is_revoked(fixture_model):
+    db, p = FakeDb(), MockProvider(text=GOOD)
+    c = setup(fixture_model, p, db)
+    first = post(c, org_id=ORG).json()
+    assert first["status"] == "ok" and p.calls == 1
+    db.reserve = False  # caller removed from the org (or pilot disabled): reserve is refused
+    again = post(c, org_id=ORG).json()
+    assert again["status"] == "manual_fallback" and again["reason"] == "budget_exhausted_or_disabled"
+    assert again["output"] is None and p.calls == 1  # no paid call, no cached output leaked
+
+
+def test_cached_result_for_a_member_costs_nothing(fixture_model):
+    db, p = FakeDb(), MockProvider(text=GOOD)
+    c = setup(fixture_model, p, db)
+    post(c, org_id=ORG)
+    again = post(c, org_id=ORG).json()
+    assert again["status"] == "ok" and again["deduplicated"] is True and p.calls == 1
+    settles = [x[1] for x in db.calls if x[0] == "settle_vision_budget_signed"]
+    assert settles[-1]["p_actual"] == 0
+
+
+def test_void_rpc_204_is_success_not_a_settle_failure(fixture_model, caplog):
+    db, p = FakeDb(), MockProvider(text=GOOD)
+    with caplog.at_level("WARNING", logger="roadshield.vision_db"):
+        r = post(setup(fixture_model, p, db), org_id=ORG).json()
+    assert r["status"] == "ok"
+    assert any(c[0] == "settle_vision_budget_signed" for c in db.calls)
+    assert "settle failed" not in caplog.text
+
+
+def test_db_client_rpc_handles_empty_and_json_bodies():
+    from app.vision_db import DbClient
+
+    def handler(req):
+        name = req.url.path.rsplit("/", 1)[-1]
+        if name == "void204":
+            return httpx.Response(204)
+        if name == "empty200":
+            return httpx.Response(200, content=b"")
+        if name == "boom":
+            return httpx.Response(500, json={"message": "x"})
+        return httpx.Response(200, json="abc")
+
+    db = DbClient("https://db.example.invalid", "pk", "tok", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert db.rpc("void204", {}) is None
+    assert db.rpc("empty200", {}) is None
+    assert db.rpc("value", {}) == "abc"
+    with pytest.raises(httpx.HTTPStatusError):
+        db.rpc("boom", {})

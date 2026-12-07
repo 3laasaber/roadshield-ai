@@ -39,8 +39,9 @@ class DbClient:
     def rpc(self, name: str, body: dict[str, Any]) -> Any:
         r = self.client.post(self.base + name, json=body, headers=self.headers, timeout=self.timeout)
         r.raise_for_status()
-        # PostgREST returns HTTP 204 for successful void RPCs (e.g. settlement).
-        if r.status_code == 204:
+        # PostgREST answers a void function (e.g. settle_vision_budget_signed) with 204 No Content.
+        # An empty body is a successful call with no value, not a parse error.
+        if r.status_code == 204 or not r.content.strip():
             return None
         return r.json()
 
