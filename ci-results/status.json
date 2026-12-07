@@ -1,0 +1,5 @@
+{"run": 38, "commit": "6cae61e9b59bc4a1bb12d9c14f56274ae5a51c55",
+ "build": "success", "smoke_test": "success",
+ "apk_sha256": "c8a299a3557e47e3d98e2d42bd102053937dde68c47ced35f63b76342b55a040", "apk_size": "44867454",
+ "release": "https://github.com/3laasaber/roadshield-ai/releases/tag/android-preview-38",
+ "logs": "https://github.com/3laasaber/roadshield-ai/actions/runs/47879759634"}

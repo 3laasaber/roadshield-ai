@@ -1,0 +1,7 @@
+12-07 18:07:35.655  2630  2630 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-07 18:07:35.672  2630  2630 I AndroidRuntime: Using default boot image
+12-07 18:07:35.672  2630  2630 I AndroidRuntime: Leaving lock profiling enabled
+12-07 18:07:35.945  2630  2630 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-07 18:07:36.706  2630  2630 I AndroidRuntime: VM exiting with result code 0.
+12-07 18:07:38.656  2728  2997 I ReactNativeJS: Running "main"
+12-07 18:07:38.657  2728  2997 W ReactNativeJS: ImageBackground is deprecated and will be removed in a future release. Use a View with an absolutely positioned Image instead. See https://reactnative.dev/docs/imagebackground

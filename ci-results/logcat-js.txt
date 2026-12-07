@@ -1,0 +1,2 @@
+12-07 18:07:38.656  2728  2997 I ReactNativeJS: Running "main"
+12-07 18:07:38.657  2728  2997 W ReactNativeJS: ImageBackground is deprecated and will be removed in a future release. Use a View with an absolutely positioned Image instead. See https://reactnative.dev/docs/imagebackground
