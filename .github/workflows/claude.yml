@@ -9,7 +9,7 @@
 #
 # Generate the subscription token on your own machine using: claude setup-token
 # Never paste the token into an issue, PR, or chat; save it only as a GitHub Actions secret.
-# Only repository owner Alaa2134 can trigger this workflow by mentioning @claude.
+# Only the repository owner's stable GitHub account ID can trigger this workflow by mentioning @claude.
 # No production deployment or database credentials are provided to the job.
 
 name: Claude Code — RoadShield
@@ -27,7 +27,7 @@ on:
 jobs:
   claude:
     if: >-
-      github.actor == 'Alaa2134' &&
+      github.actor_id == '154707138' &&
       (
         (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
         (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
