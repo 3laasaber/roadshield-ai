@@ -32,6 +32,7 @@ import { tasksForHazard } from '@/lib/api/staff';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime, timeAgo } from '@/lib/format';
 import { qk } from '@/lib/query';
+import { subscribeToTable } from '@/lib/realtime';
 import { openInMaps } from '@/lib/routing';
 import { nativeMapsAvailable } from '@/lib/maps';
 import { HAZARD_BUCKET, supabase } from '@/lib/supabase';
@@ -73,16 +74,17 @@ export default function HazardDetail() {
 
   // Live status updates (RLS ensures only visible rows are delivered).
   useEffect(() => {
-    const channel = supabase
-      .channel(`hazard:${id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'status_history', filter: `hazard_id=eq.${id}` }, () => {
+    if (!id) return;
+    return subscribeToTable(supabase, {
+      name: `hazard:${id}`,
+      table: 'status_history',
+      event: 'INSERT',
+      filter: `hazard_id=eq.${id}`,
+      onChange: () => {
         void client.invalidateQueries({ queryKey: qk.timeline(id) });
         void client.invalidateQueries({ queryKey: qk.hazard(id) });
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+      },
+    });
   }, [id, client]);
 
   const confirm = useMutation({

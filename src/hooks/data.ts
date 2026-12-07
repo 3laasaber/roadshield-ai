@@ -7,6 +7,7 @@ import { checkLocationPermission, getCurrentPosition, refreshCity, useLocationSt
 import { cacheHazards, cachedHazardsInBBox, cacheTimestamp } from '@/lib/offline/cache';
 import { listDrafts, pendingCount, useDraftsVersion, type Draft } from '@/lib/offline/drafts';
 import { qk } from '@/lib/query';
+import { subscribeToTable } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 import { haversine } from '@/lib/geo';
 import type { HazardSummary } from '@/lib/types';
@@ -97,18 +98,17 @@ export function useUnread() {
   const query = useQuery({ queryKey: qk.unread, queryFn: unreadCount, enabled: !!uid });
   useEffect(() => {
     if (!uid) return;
-    const channel = supabase
-      .channel(`notifications:${uid}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` }, () => {
+    return subscribeToTable(supabase, {
+      name: `notifications:${uid}`,
+      table: 'notifications',
+      filter: `user_id=eq.${uid}`,
+      onChange: () => {
         void client.invalidateQueries({ queryKey: qk.unread });
         void client.invalidateQueries({ queryKey: qk.notifications });
         void client.invalidateQueries({ queryKey: qk.activity });
         void client.invalidateQueries({ queryKey: qk.stats });
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+      },
+    });
   }, [uid, client]);
   return query;
 }
