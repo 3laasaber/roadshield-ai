@@ -280,6 +280,13 @@ async def vision_analyze(
     with state.vision_cache.key_lock(key):
         cached = state.vision_cache.get(key)
         if cached is not None:
+            # A cached result is only served after the same authorization a paid call needs:
+            # in DB mode a 1-token reservation proves the caller still holds a role in this org
+            # (and that the org's pilot is enabled); it is released at zero immediately.
+            if db_mode:
+                if not budget.reserve(1):
+                    return finish({**cached, **vision._manual("budget_exhausted_or_disabled")}, False)
+                budget.settle(1, 0)
             return finish(cached, True)
         result = vision.run_analysis(
             state.vision_provider, budget, to_b64(jpeg), user_text,

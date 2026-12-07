@@ -134,3 +134,24 @@ def test_db_budget_without_signing_secret_refuses_before_any_paid_call(fixture_m
     r = post(c, org_id=ORG).json()
     assert r["status"] == "manual_fallback" and r["reason"] == "budget_exhausted_or_disabled"
     assert p.calls == 0 and not any(c[0] == "reserve_vision_budget" for c in db.calls)
+
+
+def test_cached_result_is_not_served_after_membership_is_revoked(fixture_model):
+    db, p = FakeDb(), MockProvider(text=GOOD)
+    c = setup(fixture_model, p, db)
+    first = post(c, org_id=ORG).json()
+    assert first["status"] == "ok" and p.calls == 1
+    db.reserve = False  # caller removed from the org (or pilot disabled): reserve is refused
+    again = post(c, org_id=ORG).json()
+    assert again["status"] == "manual_fallback" and again["reason"] == "budget_exhausted_or_disabled"
+    assert again["output"] is None and p.calls == 1  # no paid call, no cached output leaked
+
+
+def test_cached_result_for_a_member_costs_nothing(fixture_model):
+    db, p = FakeDb(), MockProvider(text=GOOD)
+    c = setup(fixture_model, p, db)
+    post(c, org_id=ORG)
+    again = post(c, org_id=ORG).json()
+    assert again["status"] == "ok" and again["deduplicated"] is True and p.calls == 1
+    settles = [x[1] for x in db.calls if x[0] == "settle_vision_budget_signed"]
+    assert settles[-1]["p_actual"] == 0
