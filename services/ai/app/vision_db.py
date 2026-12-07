@@ -39,6 +39,9 @@ class DbClient:
     def rpc(self, name: str, body: dict[str, Any]) -> Any:
         r = self.client.post(self.base + name, json=body, headers=self.headers, timeout=self.timeout)
         r.raise_for_status()
+        # PostgREST returns HTTP 204 for successful void RPCs (e.g. settlement).
+        if r.status_code == 204:
+            return None
         return r.json()
 
 

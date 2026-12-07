@@ -25,6 +25,8 @@ env:
   EXPO_PUBLIC_AI_API_URL: ${{ vars.EXPO_PUBLIC_AI_API_URL }}
   # AI triage pilot screen in the field app (needs the AI service + Anthropic key to give suggestions).
   EXPO_PUBLIC_VISION_PILOT: "true"
+  # AI uploads use React Native URI-based FormData, matching the EAS release config.
+  EXPO_PUBLIC_USE_RN_FETCH: "true"
   APP_BUNDLE_ID: com.roadshieldai.app
 
 jobs:
