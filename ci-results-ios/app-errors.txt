@@ -1,0 +1,3 @@
+2026-12-08 01:10:36.854 Df RoadShieldAI[20154:4a59b] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-08 01:10:36.959 Df RoadShieldAI[20154:4a59b] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-08 01:10:37.013 Df RoadShieldAI[20154:4a59b] [dev.expo.modules:expo-updates] 🟡 {"message":"The expo-updates system is explicitly disabled. To enable it, set the enabled setting to true.","level":"warn","timestamp":1796692237000,"code":"InitializationError"}
