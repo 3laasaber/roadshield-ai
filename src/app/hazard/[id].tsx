@@ -1,3 +1,4 @@
+import { useRealtime } from '@/lib/realtime';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -71,19 +72,12 @@ export default function HazardDetail() {
   });
   const tasks = useQuery({ queryKey: ['hazard-tasks', id], enabled: isStaff(role), queryFn: () => tasksForHazard(id) });
 
-  // Live status updates (RLS ensures only visible rows are delivered).
-  useEffect(() => {
-    const channel = supabase
-      .channel(`hazard:${id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'status_history', filter: `hazard_id=eq.${id}` }, () => {
-        void client.invalidateQueries({ queryKey: qk.timeline(id) });
-        void client.invalidateQueries({ queryKey: qk.hazard(id) });
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [id, client]);
+  // Live status updates (RLS ensures only visible rows are delivered). Crash-safe: unique topic per
+  // mount, callbacks registered before subscribe, polling + foreground refresh as fallback.
+  useRealtime(id ? `hazard:${id}` : null, [{ event: 'INSERT', table: 'status_history', filter: `hazard_id=eq.${id}` }], () => {
+    void client.invalidateQueries({ queryKey: qk.timeline(id) });
+    void client.invalidateQueries({ queryKey: qk.hazard(id) });
+  });
 
   const confirm = useMutation({
     mutationFn: (still: boolean) => confirmHazard(id, still),

@@ -58,7 +58,15 @@ export function startSessionListener() {
   supabase.auth.onAuthStateChange((event, session) => {
     useSession.setState({ session });
     if (event === 'PASSWORD_RECOVERY') useSession.setState({ recovering: true });
-    if (event === 'SIGNED_OUT') useSession.setState({ profile: null, role: 'citizen', recovering: false });
+    if (event === 'SIGNED_OUT') {
+      useSession.setState({ profile: null, role: 'citizen', recovering: false });
+      // Drop every Realtime channel of the previous user (screens re-subscribe with their own keys).
+      try {
+        void Promise.resolve(supabase.removeAllChannels()).catch(() => undefined);
+      } catch {
+        // socket already gone
+      }
+    }
     if (session && (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED')) {
       // Defer to avoid calling Supabase inside the auth callback (prevents a known deadlock).
       setTimeout(() => void useSession.getState().refreshProfile(), 0);
