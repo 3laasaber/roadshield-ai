@@ -8,7 +8,8 @@ name: iOS build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    # The PR #1 branch also builds so a reviewed fix can be installed before merge (Dec 8 demo).
+    branches: [main, claude/roadshield-ai-production-u7mtac]
     paths-ignore: ['docs/**', '**/*.md', 'services/**', 'supabase/**', 'render.yaml', '.github/workflows/android-apk.yml', '.github/workflows/ai-models.yml', '.github/workflows/ci.yml', '.github/workflows/eas-build.yml', '.github/scripts/smoke-test.sh']
 
 permissions:
@@ -83,8 +84,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "ios-preview-${{ github.run_number }}" out/roadshield-ai-unsigned.ipa out/roadshield-ai-simulator.app.zip \
+            --target "${{ github.sha }}" \
             --title "RoadShield AI — iOS preview #${{ github.run_number }} (unsigned)" --prerelease --latest=false \
-            --notes "Unsigned iOS build from commit ${{ github.sha }}. roadshield-ai-unsigned.ipa must be signed before it can be installed on an iPhone (e.g. Sideloadly/AltStore with your Apple ID, or a signed EAS build with an Apple Developer account). roadshield-ai-simulator.app.zip runs in the Xcode iOS Simulator."
+            --notes "Unsigned iOS build from ${{ github.ref_name }} @ ${{ github.sha }}. roadshield-ai-unsigned.ipa must be signed before it can be installed on an iPhone (e.g. Sideloadly/AltStore with your Apple ID, or a signed EAS build with an Apple Developer account). roadshield-ai-simulator.app.zip runs in the Xcode iOS Simulator."
       - name: Push smoke-test screenshots to the ci-results-ios branch
         if: always()
         run: |
